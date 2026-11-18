@@ -3575,6 +3575,20 @@ body.page-trayectoria .career.editorial>.section-opening,body.page-trayectoria .
 .site-nav{view-transition-name:site-nav}
 ::view-transition-group(site-nav){animation-duration:.3s;animation-timing-function:var(--ease-out)}
 @media(prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+/* Del índice a la ficha (openFromIndex en app.js, AGENTS.md §7g): la tarjeta crece hasta ser la foto, el índice
+   se funde y la ficha aparece encima. La tarjeta se queda debajo hasta el final: si la foto tarda, no hay hueco. */
+html.is-index-morph .site-nav{view-transition-name:none}
+html.is-index-morph::view-transition-old(root){animation:index-morph-out .3s var(--ease-in) both}
+html.is-index-morph::view-transition-new(root){animation:index-morph-in .5s .1s var(--ease-out) both}
+html.is-index-morph::view-transition-group(index-plate){animation-duration:.66s;animation-timing-function:var(--ease-out)}
+html.is-index-morph::view-transition-old(index-plate),html.is-index-morph::view-transition-new(index-plate){height:100%;object-fit:cover;overflow:clip}
+html.is-index-morph::view-transition-old(index-plate){animation:none}
+html.is-index-morph::view-transition-new(index-plate){animation:index-morph-in .3s var(--ease-out) both}
+/* El fundido va en el grupo: en la imagen, el desenfoque de fondo de la barra asomaba antes de tiempo. */
+html.is-index-morph::view-transition-group(index-plate-head),html.is-index-morph::view-transition-group(index-plate-intro),html.is-index-morph::view-transition-group(index-plate-deck),html.is-index-morph::view-transition-group(index-plate-tools){animation:index-morph-in .4s .3s var(--ease-out) both}
+html.is-index-morph::view-transition-new(index-plate-head),html.is-index-morph::view-transition-new(index-plate-intro),html.is-index-morph::view-transition-new(index-plate-deck),html.is-index-morph::view-transition-new(index-plate-tools){animation:none}
+@keyframes index-morph-out{to{opacity:0}}
+@keyframes index-morph-in{from{opacity:0}}
 
 /* /sobre-mi/ · fondo rosa a máxima intensidad, grano fino y hero tipográfico. Va al final para ganar por orden. */
 html:has(body.page-sobre-mi){background:#ff0a8c}

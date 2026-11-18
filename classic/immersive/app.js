@@ -1575,12 +1575,53 @@
       applyWheatpastePeel(a, nx, ny);
     }, { passive: true });
     a.addEventListener('pointerleave', () => resetWheatpastePeel(a), { passive: true });
+    // Quien se detiene sobre una obra o la pulsa va a abrirla: su foto empieza a llegar ya.
+    let warmTimer = 0;
+    a.addEventListener('pointerenter', () => { warmTimer = setTimeout(() => gallery?.warm?.(a.dataset.work), 180); }, { passive: true });
+    a.addEventListener('pointerleave', () => clearTimeout(warmTimer), { passive: true });
+    a.addEventListener('pointerdown', () => gallery?.warm?.(a.dataset.work), { passive: true });
     a.addEventListener('click', e => {
       if (!gallery || !gallery.has(a.dataset.work) || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault(); $('#index-dialog').close();
-      (gallery.inspect || gallery.select)(a.dataset.work);
+      e.preventDefault();
+      openFromIndex(a);
     });
   });
+  // Del índice a la ficha (AGENTS.md §7g): la tarjeta, tal como se ve, crece hasta ser la primera foto
+  // de la obra y la ficha aparece encima. Sin View Transitions, sin efectos o con la miniatura sin
+  // cargar, se abre como siempre.
+  function openFromIndex(a) {
+    const open = () => { $('#index-dialog').close(); (gallery.inspect || gallery.select)(a.dataset.work); };
+    const thumb = $('img', a);
+    if (!document.startViewTransition || reduced.matches || !gallery.inspect || !thumb?.complete || !thumb.naturalWidth) { open(); return; }
+    const root = document.documentElement, named = [];
+    const name = (el, n) => { if (el) { el.style.viewTransitionName = n; named.push(el); } };
+    // La tarjeta entera, con su número y su rótulo: si solo creciera la foto, se irían de golpe.
+    name(a, 'index-plate');
+    root.classList.add('is-index-morph');
+    const transition = document.startViewTransition(async () => {
+      a.style.viewTransitionName = '';
+      open();
+      const wg = $('#work-gallery-dialog[open]');
+      const plate = wg && $('.work-gallery-figure[data-plate-index="0"] .work-gallery-image img', wg);
+      if (!plate) return;
+      name(plate, 'index-plate');
+      // La ficha va encima de la foto: con nombre propio se pinta sobre ella mientras crece.
+      name($('.work-gallery-header', wg), 'index-plate-head');
+      name($('.work-gallery-intro', wg), 'index-plate-intro');
+      name($('.work-dissection-deck', wg), 'index-plate-deck');
+      name($('.work-dissection-tools', wg), 'index-plate-tools');
+      // Si gallery.warm ya la trajo, no se espera: la tarjeta ampliada queda debajo los fotogramas que
+      // tarde en pintarse (esperar a decode() costaba más de 200 ms, a la vez que las fotos de la galería).
+      // Si no, la pantalla se queda en el índice mientras llega: como mucho 150 ms.
+      let ready = plate.complete && plate.naturalWidth > 0;
+      if (!ready) await Promise.race([plate.decode().then(() => { ready = true; }, () => {}), new Promise(resolve => setTimeout(resolve, 150))]);
+      // Si la foto ya está, llega desde la tarjeta y su entrada desde la penumbra (plate-open) sobra;
+      // si no, esa entrada cubre la espera como siempre.
+      if (ready) plate.style.animation = 'none';
+    });
+    const done = () => { root.classList.remove('is-index-morph'); named.forEach(el => { el.style.viewTransitionName = ''; }); };
+    transition.finished.then(done, done);
+  }
   window.NAROA_STENCIL_WALL = {
     triggerWipe: triggerStencilRollerWipe,
     setMode: setObraViewMode,
@@ -5193,6 +5234,12 @@
       previous.hidden = next.hidden = p.photos.length < 2;
       previous.disabled = state.photo === 0; next.disabled = state.photo === p.photos.length - 1;
     }
+    // La foto de la ficha va a todo el ancho de la pantalla: si esta pide más de lo que da la copia
+    // de 1800 px, se usa el original (el mismo archivo que ya carga la lupa). Da la fuente y su reserva.
+    function plateSources(photo) {
+      const wide = innerWidth * Math.min(devicePixelRatio || 1, 2) > 2000 && photo.original;
+      return [(wide ? photo.original : photo.src) || photo.original, wide ? photo.src : photo.original];
+    }
     function openWorkGallery(trigger = galleryTrigger) {
       const p = works[state.index];
       if (workGallery.open || !p.photos.length) return;
@@ -5251,10 +5298,7 @@
         image.width = photo.width; image.height = photo.height;
         image.alt = p.title + ' — ' + photo.caption;
         image.decoding = 'async'; image.loading = index === 0 ? 'eager' : 'lazy';
-        // La foto va a todo el ancho de la pantalla: si esta pide más de lo que da la copia
-        // de 1800 px, se usa el original (el mismo archivo que ya carga la lupa).
-        const wide = innerWidth * Math.min(devicePixelRatio || 1, 2) > 2000 && photo.original;
-        const first = (wide ? photo.original : photo.src) || photo.original, second = wide ? photo.src : photo.original;
+        const [first, second] = plateSources(photo);
         image.src = first;
         image.addEventListener('error', () => {
           if (second && image.getAttribute('src') !== second) image.src = second;
@@ -5541,7 +5585,22 @@
     }, { passive: true });
     addEventListener('pageshow', scheduleScroll, { passive: true });
     $$('dialog').forEach(dialog => dialog.addEventListener('close', scheduleScroll));
-    gallery = { pause, inspect, has: slug => works.some(w => w.slug === slug), select: slug => change(works.findIndex(w => w.slug === slug)) };
+    // Empieza a cargar la primera foto de la ficha antes del clic, para que el paso desde el índice
+    // (openFromIndex) no tenga que esperarla.
+    // Se guardan las últimas: sin nadie que la sujete, el navegador soltaba una foto grande
+    // (Marilyn Rocks, 1,2 MB) antes de que la ficha la pidiera.
+    const warmed = new Map();
+    function warm(slug) {
+      const photo = works.find(w => w.slug === slug)?.photos[0];
+      if (!photo || warmed.has(slug)) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = plateSources(photo)[0];
+      img.decode?.().catch(() => {});
+      warmed.set(slug, img);
+      if (warmed.size > 8) warmed.delete(warmed.keys().next().value);
+    }
+    gallery = { pause, inspect, warm, has: slug => works.some(w => w.slug === slug), select: slug => change(works.findIndex(w => w.slug === slug)) };
     measure(); metadata(); render(); moveTo(state.index);
     if (location.hash === '#fotos') openWorkGallery(galleryTrigger);
     addEventListener('hashchange', () => {

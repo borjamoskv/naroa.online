@@ -42,6 +42,7 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 | Story, compartir o el retrato de la visita | §6, §8.4 |
 | El retrato inicial (umbral) | §7 |
 | La interfaz de la galería, la lupa o `classic/data/lecturas.json` | §7b, §7d |
+| El índice de obras o la ficha de fotos de una obra | §7g |
 | Una tipografía en cursiva o `--font-serif` | §7f |
 | `/sobre-mi/`, `/trayectoria/` o las tarjetas sociales | §8 |
 | Cualquier texto visible o ruta interna en `app.js` | §9 |
@@ -159,6 +160,11 @@ Toda alta o mutación de obra exige paridad simultánea en 3 capas:
 2. Las coordenadas de `eyes` se miden sobre la foto de portada: al cambiar la portada de una obra con corte de ojos, se vuelven a medir (la de RockaGipsy apuntó a la nariz hasta el 2026-11-17).
 3. Si una de las dos pupilas queda fuera del recorte visible (La Llorona en un móvil en vertical), ese paso se hace con el zoom genérico. Con el zoom aún corto la foto nunca deja ver el fondo: la pupila se acerca al eje solo hasta donde la foto cubre la pantalla.
 4. El recorrido de `/sobre-mi/` tiene su propio corte (`eyePass`, `portraitPass`) y su propia tabla de ojos: allí la cámara sí entra hasta cubrir la pantalla, y así lo exige el test DOM.
+
+### 7g. Del índice a la ficha (`INV_INDEX_TO_PLATE`)
+1. En una galería que tiene la obra, pulsarla en el índice abre su ficha de fotos en la misma página (`openFromIndex` en `app.js`): la tarjeta entera, tal como se ve, crece hasta ser la primera foto de la ficha (`document.startViewTransition`), el índice se funde y cabecera, título y botones de la ficha aparecen encima; llevan nombre propio para pintarse sobre la foto mientras crece. Sin `startViewTransition`, sin efectos de movimiento o con la miniatura sin cargar, se abre como antes. Pedido el 2026-11-18.
+2. **No espera a la foto más de 150 ms**, y mientras espera la pantalla se queda quieta en el índice. Para que llegue antes, `gallery.warm` la empieza a cargar cuando el puntero se detiene 180 ms sobre una tarjeta o al pulsarla, con la misma fuente que pone la ficha (`plateSources`), y guarda las ocho últimas. Si la foto ya está cargada (`complete`) no se espera nada, ni siquiera a `decode()`: decodificarla de nuevo costaba más de 200 ms, a la vez que las fotos de la galería que salta por detrás a esa obra; la tarjeta ampliada queda debajo los fotogramas que tarde en pintarse. Si la foto está, se le quita la entrada desde la penumbra (`plate-open`); si no, esa entrada cubre la espera, sin hueco.
+3. Medido el 2026-11-18 en Chrome con GPU, sin ventana, servido por HTTP con las cabeceras de `vercel.json`: del clic al inicio, 39–132 ms tras detener el puntero y 95–200 ms con `Enter` (sin la transición, la ficha sale en el fotograma siguiente). Para medirlo no vale interceptar peticiones con Playwright (`route`): desactiva la caché y la precarga nunca se aprovecha. Safari y Firefox, sin probar. Lo que cambia de página (desde `/series/vaivenes/` a una obra de fuera de la serie, o desde una página de texto) sigue con la transición entre páginas de siempre.
 
 ### 8. Voz y Citas de «Sobre mí» (`INV_LITERAL_QUOTES`)
 1. **Lo que va entre « » lo dijo Naroa:** en `/sobre-mi/`, en el hero de `/trayectoria/` y en las tarjetas sociales, todo texto entre comillas latinas es cita literal de su blog (`naroagutierrez.wordpress.com`). Lo omitido se marca con `[…]`, no se funden ni se recomponen frases, y cada nota manuscrita (`.kintsugi-chasm-spark`) nombra la entrada y el año de donde sale.
