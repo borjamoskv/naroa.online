@@ -1,0 +1,164 @@
+heading retratos personalizados para regalar Bilbao, Value: 2
+							40 text retratos personalizados para regalar Bilbao
+					41 container
+						42 text En 
+						43 text Bilbao
+						44 container
+							45 text puedes encargar retratos personalizados directamente con  artistas y estudios locales
+						46 text  (ideales para obras pintadas a mano o ilustradas) o acudir a 
+						47 text tiendas de impresión y regalos
+						48 text  si prefieres transformar una fotografía en un objeto decorativo rápido.
+						49 link Description: naroa.online, Value: naroa.online/retratos-por-encargo-bilbao/
+						50 button naroa.online (+3) - Resultados relacionados
+							51 text naroa.online
+							52 text  +3
+						53 content list
+							54 button Retratos por encargo en Bilbao | Naroa Gutiérrez Gil
+								55 container
+									56 image Description: Retratos por encargo en Bilbao | Naroa Gutiérrez Gil, ID: img-frH9ariMK_rBruEPzeHAmQw_w7fph0_2
+							57 button Retratos por encargo - Galería Verónica Bilbao
+								58 container
+									59 image Description: Retratos por encargo - Galería Verónica Bilbao, ID: img-frH9ariMK_rBruEPzeHAmQw_w7fph0_3
+							60 button RETRATO estilo CLÁSICO. ILUSTRACIÓN PERSONALIZADA
+								61 container
+									62 image Description: RETRATO estilo CLÁSICO. ILUSTRACIÓN PERSONALIZADA, ID: img-frH9ariMK_rBruEPzeHAmQw_w7fph0_4
+							63 button Retratos en acuarela por encargo | Pintados a mano
+								64 container
+									65 image Description: Retratos en acuarela por encargo | Pintados a mano, ID: img-frH9ariMK_rBruEPzeHAmQw_w7fph0_5
+							66 button Retrato personalizado | Streko Studio
+								67 container
+									68 image Description: Retrato personalizado | Streko Studio, ID: img-frH9ariMK_rBruEPzeHAmQw_w7fph0_6
+							69 button Retrato personalizado a partir de una foto importante
+								70 container
+									71 image Description: Retrato personalizado a partir de una foto importante, ID: img-frH9ariMK_rBruEPzeHAmQw_w7fph0_7
+							72 button Retratos que recuerdan vidas❤️
+								73 container
+									74 image Description: Retratos que recuerdan vidas❤️, ID: img-frH9ariMK_rBruEPzeHAmQw_w7fph0_8
+						75 container Mapa de retratos personalizados para regalar Bilbao
+							76 container
+								77 text Map data ©2026 Google, Inst. Geogr. Nacional
+								78 link Description: Terms, Value: google.com/intl/es-ES/help/terms_maps/
+								79 button Map Scale: 500 m per 72 pixels
+									80 container
+										81 text 500 m 
+							82 button Mostrar mapa
+							83 container
+								84 button Ampliar
+								85 button Reducir
+						86 heading Artistas y estudios de retrato por encargo, Value: 3
+							87 text Artistas y estudios de retrato por encargo
+						88 text Si buscas una obra artesanal hecha a medida a partir de una fotografía, estas son las opciones más destacadas en la ciudad:
+						89 content list
+							90 container
+								91 AXListMarker • 
+								92 text Naroa Gutiérrez Gil : Artista bilbaína especializada en retratos de autor hechos a mano. Combina dibujo, pintura, collage y soportes como madera para crear piezas únicas basadas en la historia de la persona homenajeada. Puedes configurar tu idea y solicitar presupuesto en 
+								93 link Description: Naroa Gutiérrez Gil, Value: naroagutierrezgil.com/retratos-por-encargo-bilbao/
+								94 text .
+								95 button Resultados relacionados
+							96 container
+								97 AXListMarker • 
+								98 text Estudio Morkecho : Taller situado en Camino de la Salve, 3, dirigido por Julia. Realizan retratos clásicos al óleo, pastel, carboncillo, acuarela y sanguina en distintos formatos. Permiten gestionar el encargo de forma presencial en su estudio o por correo electrónico a través de 
+								99 link Description: Estudio Morkecho, Value: morkecho.com/encargo-retrato-morkecho.htm
+								100 text .
+								101 button Resultados relacionados
+							102 container
+								103 AXListMarker • 
+								104 text Espacio Arte Estudio Taller : Ubicado en Rekalde Zumarkalea, 1. Aceptan encargos de dibujo y pintura figurativa o retratos en diversas técnicas. Los plazos habituales van desde dos semanas para técnicas secas en blanco y negro hasta un mes para trabajos a color. Consulta sus tarifas en 
+								105 link Description: Espacio Arte, Value: espacioarte.eus/encargos/
+								106 text .
+								107 button Resultados relacionados
+							108 container
+								109 AXListMarker • 
+								110 text Estudio Arrieta : Academia y estudio de pintura en Bilbao que realiza cuadros por encargo a medida, retratos y caricaturas en cualquier estilo. Más información en 
+								111 link Description: Estudio Arrieta, Value: estudioarrieta.com/cuadros-por-encargo-y-otros-servicios/
+								112 text .
+								113 button Resultados relacionados
+							114 container
+								115 AXListMarker • 
+								116 text Ilustraciones MaryF : Proyecto de la ilustradora local Itxaso Goitia centrado en ilustraciones y retratos personalizados con un estilo moderno y cercano. Puedes ver ejemplos de sus encargos en su perfil de 
+								117 link Description: Ilustraciones MaryF en Instagram, Value: instagram.com/ilustracionesmaryf/
+								118 text .
+								119 button Resultados relacionados
+						120 heading Tiendas de fotografía y regalos personalizados, Value: 3
+							121 text Tiendas de fotografía y regalos personalizados
+						122 text Si ya tienes una foto o ilustración y quieres imprimirla en un soporte especial con entrega rápida:
+						123 content list
+							124 container
+								125 AXListMarker • 
+								126 text Euskal Digital : Situada en Urkixo Zumarkalea, 40 (Abando). Ofrecen impresión directa de fotografías y retratos sobre piedra pizarra, madera, metacrilato, lienzos y textiles. Puedes revisar sus acabados en 
+								127 link Description: Euskal Digital, Value: euskaldigital.com/
+								128 text .
+							129 container
+								130 AXListMarker • 
+								131 text Foto Santamaría : Localizada en Madariaga Etorbidea, 35 (Deusto). Realizan ampliaciones, enmarcados y regalos personalizados como puzles o tazas con fotografías. Disponible en 
+								132 link Description: Foto Santamaría, Value: fotosantamaria.com/
+								133 text .
+							134 container
+								135 AXListMarker • 
+								136 text Encantos cerca de ti : Tienda en Autonomía Kalea, 78 dedicada a detalles personalizados, cajas con marco y foto, y artículos sublimados. Puedes ver sus trabajos en  Encantos cerca de ti .
+								137 link Description: Foto Santamaria, Value: fotosantamaria.com/
+								138 button Foto Santamaria (+3) - Resultados relacionados
+									139 text Foto Santamaria
+									140 text  +3
+						141 heading Consejos antes de hacer tu encargo, Value: 3
+							142 text Consejos antes de hacer tu encargo
+						143 content list
+							144 container
+								145 AXListMarker • 
+								146 text Tiempo de antelación : Los retratos pintados a mano (acuarela, lápiz u óleo) suelen requerir entre 2 y 4 semanas de trabajo. Si tienes prisa, opta por una ilustración digital o una impresión directa en tienda física.
+							147 container
+								148 AXListMarker • 
+								149 text Calidad de la fotografía : Elige una imagen nítida, bien iluminada y donde se aprecien bien los rasgos y la expresión, ya que será la base principal del artista.
+								150 link Description: Eva Carballares, Value: evacarballares.es/retratos-por-encargo/
+								151 button Eva Carballares (+3) - Resultados relacionados
+									152 text Eva Carballares
+									153 text  +3
+						154 text Para ayudarte a afinar la recomendación, dime si tienes preferencia por:
+						155 content list
+							156 container
+								157 AXListMarker • 
+								158 text El  estilo o técnica  (acuarela, lápiz/carboncillo, óleo o ilustración digital)
+							159 container
+								160 AXListMarker • 
+								161 text La  fecha de entrega  para la que necesitas el regalo
+							162 container
+								163 AXListMarker • 
+								164 text El  presupuesto aproximado  que manejas
+						165 text Con estos datos puedo orientarte hacia el artista o estudio que mejor encaje contigo.
+						166 container
+							167 text Las respuestas de la IA pueden contener errores. 
+							168 link Description: Más información sobre el Modo IA, Value: support.google.com/websearch?p=aimode
+						169 button Copiar texto
+						170 button Compartir
+						171 container fbproxyN46Zvb_9x_0
+							172 checkbox Description: Buena respuesta, Value: 0
+							173 checkbox Description: Mala respuesta, Value: 0
+						174 button (collapsed) Description: Más opciones para la respuesta: retratos personalizados para regalar Bilbao, Secondary Actions: Expand
+						175 container
+							176 content list
+								177 container
+									178 link Description: Retratos por encargo en Bilbao - Naroa Gutiérrez Gil, Value: naroa.online/retratos-por-encargo-bilbao/
+									179 text naroa.online
+									180 button Description: Acerca de este resultado, ID: snui-atr-frH9ariMK_rBruEPzeHAmQw_w7fph0_12
+									181 text Retratos por encargo en Bilbao - Naroa Gutiérrez Gil
+									182 text Retratos personalizados en Bilbao con Naroa Gutiérrez Gil. Explora su obra en pintura, dibujo y collage y consulta tu idea, format...
+								183 container
+									184 link Description: Foto Santamaria - Santamaría, Value: fotosantamaria.com/
+									185 text Foto Santamaria
+									186 button Description: Acerca de este resultado, ID: snui-atr-frH9ariMK_rBruEPzeHAmQw_w7fph0_16
+									187 text Foto Santamaria - Santamaría
+									188 text Personaliza tu regalo · Imprenta Digital · Fotos de Carnet; Investiduras. Contacto · 94 475 08 74 · imprenta@fotosantamaria.com · ...
+								189 container
+									190 link Description: Retratos Estudio Morkecho :: Bilbao, Bizkaia, Vizcaya, Cantabria ..., Value: morkecho.com/encargo-retrato-morkecho.htm
+									191 text morkecho.com
+									192 button Description: Acerca de este resultado, ID: snui-atr-frH9ariMK_rBruEPzeHAmQw_w7fph0_20
+									193 text Retratos Estudio Morkecho :: Bilbao, Bizkaia, Vizcaya, Cantabria ...
+									194 text Retratos al óleo, pastel, carboncillo, acuarela, sanguina, acrílicos, Camino de la Salve 3, 48007-Bilbao. Tlf. 626 922 128. Por e-
+							195 button (collapsed) Description: Mostrar todos los resultados relacionados, Secondary Actions: Expand
+					32 container
+						33 text entry area (settable) Pregunta lo que quieras
+						34 pop up button (collapsed) Description: Añade archivos y herramientas, y selecciona un modelo, Secondary Actions: Expand
+						35 button Micrófono
+		196 text La respuesta de Modo IA está lista
+
+The focused UI element is 33 text entry area (settable) Pregunta lo que quieras

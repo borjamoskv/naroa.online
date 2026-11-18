@@ -1,0 +1,124 @@
+heading Respuesta del Modo IA para regalos personalizados Bilbao, Value: 3
+							42 text Respuesta del Modo IA para regalos personalizados Bilbao
+						43 text En 
+						44 text Bilbao
+						45 text  puedes encontrar 
+						46 container
+							47 text diversas tiendas físicas y talleres especializados donde encargar  regalos personalizados
+						48 text , desde detalles grabados a láser hasta artículos con fotografías o recuerdos locales.
+						49 link Description: Orriak, Value: orriak.com/
+						50 button Orriak (+2) - Resultados relacionados
+							51 text Orriak
+							52 text  +2
+						53 heading Tiendas de regalos personalizados en Bilbao, Value: 4
+							54 text Tiendas de regalos personalizados en Bilbao
+						55 content list
+							56 container
+								57 AXListMarker • 
+								58 text Orriak . Este taller y tienda en Bilbao elabora 
+								59 link Description: detalles y regalos personalizados a mano, Value: orriak.com/
+								60 text  pensados para ocasiones especiales y eventos.
+								61 link Description: Orriak, Value: orriak.com/
+								62 button Orriak - Resultados relacionados
+									63 text Orriak
+							64 container
+								65 AXListMarker • 
+								66 text Sorpréndele . Ubicada en la calle Gregorio de la Revilla, esta tienda ofrece 
+								67 link Description: una selección de regalos originales y personalizados, Value: sorprendele.com/?srsltid=AYCX9vILP4C0xQ93OkSYV8aJjbi8T3Bxvhpcq-k7VhYu91pw5u6crSNV
+								68 text , además de contar con venta online.
+								69 link Description: www.sorprendele.com, Value: sorprendele.com/
+								70 button www.sorprendele.com (+1) - Resultados relacionados
+									71 text www.sorprendele.com
+									72 text  +1
+							73 container
+								74 AXListMarker • 
+								75 text Encantos Cerca de Ti . Situado en la calle Autonomía, este comercio se especializa en 
+								76 link Description: artículos personalizados mediante grabado y corte láser, Value: instagram.com/encantos_cercadeti/
+								77 text .
+								78 button Resultados relacionados
+							79 container
+								80 AXListMarker • 
+								81 text Creaciones Bilbao . Cuenta con un catálogo amplio para estampar diseños propios en 
+								82 link Description: tazas, camisetas, felpudos, llaveros y artículos de joyería, Value: tienda.creacionesbilbao.com/1276-articulos-personalizados
+								83 text , además de souvenirs locales.
+								84 link Description: Creaciones Bilbao, Value: tienda.creacionesbilbao.com/1276-articulos-personalizados
+								85 button Creaciones Bilbao (+1) - Resultados relacionados
+									86 text Creaciones Bilbao
+									87 text  +1
+							88 container
+								89 AXListMarker • 
+								90 text Regalos Bilbao . A través de su plataforma permiten personalizar desde una sola unidad productos con fotos, incluyendo 
+								91 link Description: puzzles, cuadros, relojes y detalles del Athletic, Value: regalosbilbao.com/
+								92 text .
+								93 button Resultados relacionados
+							94 container
+								95 AXListMarker • 
+								96 text Koloreak . Si buscas un detalle para niños o familias, esta juguetería de Bilbao dispone de una sección de 
+								97 link Description: juegos educativos y regalos personalizados, Value: koloreak.es/tienda/
+								98 text .
+								99 button Resultados relacionados
+						100 heading Merchandising y regalos de empresa, Value: 4
+							101 text Merchandising y regalos de empresa
+						102 content list
+							103 container
+								104 AXListMarker • 
+								105 text Manuel de la Cruz . Se especializan en 
+								106 link Description: artículos publicitarios y regalos de empresa, Value: manueldelacruz.com/
+								107 text  con sede en Bilbao para pedidos corporativos.
+							108 container
+								109 AXListMarker • 
+								110 text Kiopromotional . Ofrecen 
+								111 link Description: merchandising y artículos promocionales, Value: kiopromotional.com/regalos-personalizados-bilbao/
+								112 text  inspirados en la ciudad con envío a domicilio.
+								113 link Description: www.manueldelacruz.com, Value: manueldelacruz.com/
+								114 button www.manueldelacruz.com (+1) - Resultados relacionados
+									115 text www.manueldelacruz.com
+									116 text  +1
+						117 text Si quieres que afine la búsqueda, dime:
+						118 content list
+							119 container
+								120 AXListMarker • 
+								121 text Para  quién  es el regalo o cuál es la  ocasión  (cumpleaños, boda, empresa, infantil)
+							122 container
+								123 AXListMarker • 
+								124 text Qué  tipo de artículo  prefieres (grabado en madera, estampado textil, con fotografía)
+						125 text Así te ayudo a elegir la tienda más adecuada en Bilbao.
+						126 container
+							127 text Las respuestas de la IA pueden contener errores. 
+							128 link Description: Más información sobre el Modo IA, Value: support.google.com/websearch?p=aimode
+						129 button Copiar texto
+						130 button Compartir
+						131 container fbproxyekLVEb_68_0
+							132 checkbox Description: Buena respuesta, Value: 0
+							133 checkbox Description: Mala respuesta, Value: 0
+						134 button (collapsed) Description: Más opciones para la respuesta: regalos personalizados Bilbao, Secondary Actions: Expand
+						135 container
+							136 content list
+								137 container
+									138 link Description: Orriak - Regalos y Detalles Originales en Bilbao realizados a ..., Value: orriak.com/
+									139 text Orriak
+									140 button Description: Acerca de este resultado, ID: snui-atr-HK_9asCdD5mB9u8P-a3feA_u4j4g0_7
+									141 text Orriak - Regalos y Detalles Originales en Bilbao realizados a ...
+									142 text Orriak es una tienda de regalos y detalles originales en Bilbao. Creamos regalos personalizados para ser sentidos y evocar sensaci...
+								143 container
+									144 link Description: Tu tienda de regalos originales, especiales y personalizados., Value: sorprendele.com/?srsltid=AYCX9vILP4C0xQ93OkSYV8aJjbi8T3Bxvhpcq-k7VhYu91pw5u6crSNV
+									145 text www.sorprendele.com
+									146 button Description: Acerca de este resultado, ID: snui-atr-HK_9asCdD5mB9u8P-a3feA_u4j4g0_11
+									147 text Tu tienda de regalos originales, especiales y personalizados.
+									148 text Sorpréndele con lo último en regalos originales, especiales y personalizados, descubre la mejor selección de regalos en nuestras t...
+								149 container
+									150 link Description: Regalos personalizados Bilbao, Value: tienda.creacionesbilbao.com/1276-articulos-personalizados
+									151 text Creaciones Bilbao
+									152 button Description: Acerca de este resultado, ID: snui-atr-HK_9asCdD5mB9u8P-a3feA_u4j4g0_15
+									153 text Regalos personalizados Bilbao
+									154 text ARTICULOS PERSONALIZADOS. Regala cosas únicas y personalizadas! Tazas y vasos · Camisetas · Bolsas y mochilas. Joyería y bisutería...
+							155 button (collapsed) Description: Mostrar todos los resultados relacionados, Secondary Actions: Expand
+					33 container
+						34 link Description: Ir a la petición anterior, Value: google.com/search?q=regalos+personalizados+Bilbao&num=10&sca_esv=486cc575cdbb3b6a&hl=es&gl=es&pws=0&sxsrf=AKL5yDiLjURCUZnjgrRt7_ghY5qZww7ZaQ%3A1795010302992&udm=50&fbs=ACAhTvxDTS-ni9snbvXAFbgMPtDHHUOrMMD94RIopvocq8JOAUcChPlWm3iW_hVxDOOgALAiKcnj0Yb7PfDk_gK1jV6MyGEfetk4tJ4ICreqybxFu8mGba0GeW9PfDBaYzF-zGLZ5C9VCO3YGzHKBR1DKYFAJrLhMqrrYZUOntDD6DpUKJr_-ApIZQs2-SyM1RwTbZKRh0Sn&vsint=&aep=1&ntc=1&cs=1&sa=X&ved=2ahUKEwjIgum71pGYAxWIN4YAHf6FJBEQ2J8OegQIFRAD&biw=1280&bih=720&dpr=2&mstk=AUtExfCe4LVFMwxj6jpkEevIOlkPhE881Fo17MrymAcah9mO2NwTn-v_ecZyokhWhObRT6fxesZcMgRlsnmxaXP4XurBbur4UA49H73eTPothhOGiAUv1s1u31T2VptlLxp4-dAQSr1Y74gI0yYOL8reri8EQAipFipKH0gPZ2WdwD8m3Poqbr8f10nWNOXrKuwkLeH5JYzC8Lq6ZYF6h1YmJGISL-3d7ezzveku1LZoWCLvt6oRX5S05ZaXHJxfjsqZLIY9bA22Q3HK2Encjy8IoOfTmhObA3-D8lwqwR0ocwcPLDFEBQf1lxPW-lYvrAUfdk8-JD8H6lVRkQ&csuir=1&mtid=HK_9asT_CrK79u8P2uK5yAg#
+						156 container
+							157 text entry area (settable) Pregunta lo que quieras
+							158 pop up button (collapsed) Description: Añade archivos y herramientas, y selecciona un modelo, Secondary Actions: Expand
+							159 button Micrófono
+		160 text La respuesta de Modo IA está lista
+
+The focused UI element is 157 text entry area (settable) Pregunta lo que quieras

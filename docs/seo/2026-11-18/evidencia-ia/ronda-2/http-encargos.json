@@ -1,0 +1,22 @@
+{
+  "checked_at": "2026-11-18T15:11:42.220195+01:00",
+  "method": "GET sin seguimiento automático de redirecciones",
+  "urls": [
+    {
+      "url": "https://naroa.online/retratos-por-encargo-bilbao/",
+      "status": 308,
+      "location": "https://naroagutierrezgil.com/retratos-por-encargo-bilbao/"
+    },
+    {
+      "url": "https://naroagutierrezgil.com/retratos-por-encargo-bilbao/",
+      "status": 200,
+      "location": null,
+      "canonical": [
+        "https://naroagutierrezgil.com/retratos-por-encargo-bilbao/"
+      ],
+      "meta_description": [
+        "Retratos por encargo en Bilbao, pintados a mano desde tu foto: una persona, una pareja, la familia o tu mascota. Sin IA, precio cerrado y envío a toda España."
+      ]
+    }
+  ]
+}

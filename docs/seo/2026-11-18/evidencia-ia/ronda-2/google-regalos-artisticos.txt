@@ -1,0 +1,157 @@
+heading regalos artísticos personalizados Bilbao, Value: 2
+						31 text regalos artísticos personalizados Bilbao
+					36 container
+						37 heading Respuesta del Modo IA para regalos artísticos personalizados Bilbao, Value: 3
+							38 text Respuesta del Modo IA para regalos artísticos personalizados Bilbao
+						39 text En Bilbao puedes encontrar opciones de 
+						40 text regalos artísticos personalizados
+						41 text  que abarcan desde tiendas de artesanía local con identidad bilbaína hasta estudios de pintura por encargo y cerámica de autor.
+						42 container
+							43 container Mapa de regalos artísticos personalizados Bilbao
+								44 image Description: Mapa, ID: img-rLH9apTVLNmdzMsP9LyBSA_nhmycs_1
+								45 button Mostrar mapa
+								46 container
+									47 button Ampliar
+									48 button Reducir
+							49 content list
+								50 container
+									51 image Blue
+									52 text Tiendas de artesanía y diseño local
+								53 container
+									54 image Yellow
+									55 text Personalización temática y grabado
+								56 container
+									57 image Green
+									58 text Talleres de pintura por encargo
+						59 heading Tiendas de artesanía y diseño local, Value: 4
+							60 text Tiendas de artesanía y diseño local
+						61 text Estos espacios destacan por ofrecer piezas únicas elaboradas por artistas y diseñadores del País Vasco, muchas de ellas con opciones de adaptación o edición limitada.
+						62 content list
+							63 container
+								64 AXListMarker • 
+								65 text Orriak - Detalles Originales . Situada en Artekale 22 (Casco Viejo), esta tienda familiar diseña 
+								66 link Description: piezas artesanales hechas a mano, Value: orriak.com/
+								67 text  como cuadros con composiciones en papel, figuras de gigantes vascos y detalles personalizables para celebraciones.
+								68 link Description: Orriak, Value: orriak.com/
+								69 button Orriak (+1) - Resultados relacionados
+									70 text Orriak
+									71 text  +1
+							72 container
+								73 AXListMarker • 
+								74 text topARt! . Ubicada en Artekale 39, ofrece  ilustraciones, imanes y postales con realidad aumentada  diseñados por artistas independientes, además de realizar imanes y tarjetas con diseños a medida.
+								75 button Resultados relacionados
+							76 container
+								77 AXListMarker • 
+								78 text Nahiarte . En Alameda de Recalde 23 funciona este 
+								79 link Description: laboratorio de creación artística inclusiva, Value: nahiarte.org/
+								80 text  que comercializa obras originales pintadas a mano, complementos y piezas de edición limitada para particulares y regalos corporativos.
+								81 button Resultados relacionados
+							82 container
+								83 AXListMarker • 
+								84 text Bilbao 48007 Concept Store . Este local en Múgica y Butrón Kalea 3 reúne 
+								85 link Description: obra gráfica, cerámica y textil de más de 60 artistas locales, Value: bilbao48007.es/
+								86 text , ideal si buscas una pieza de autor con sello bilbaíno.
+								87 button Resultados relacionados
+							88 container
+								89 AXListMarker • 
+								90 text LOTUNE Bilbao Brands Store . Situada en Harategi Zahar Kalea 19, agrupa 
+								91 link Description: cuatro marcas de creadoras bilbaínas, Value: lotunebilbao.com/
+								92 text  especializadas en joyería minimalista, bolsos artesanales y objetos decorativos hechos a mano.
+								93 button Resultados relacionados
+						94 heading Personalización temática y serigrafía, Value: 4
+							95 text Personalización temática y serigrafía
+						96 text Si prefieres partir de un objeto cotidiano o de un icono de la ciudad para añadir nombres, fechas o ilustraciones propias, estas tiendas trabajan bajo pedido.
+						97 content list
+							98 container
+								99 AXListMarker • 
+								100 text Creaciones Bilbao . Ubicada en Orixe Kalea 46 (Deusto), está especializada en 
+								101 link Description: artículos personalizados de la baldosa de Bilbao, Value: creacionesbilbao.com/
+								102 text , lámparas artesanales, esculturas y figuras personalizadas para eventos.
+							103 container
+								104 AXListMarker • 
+								105 text Bilbao Ilusioa . En Bidebarrieta 16 (Casco Viejo) realizan 
+								106 link Description: trabajos de serigrafía y estampación a medida, Value: eup.bbk.eus/es-ES/bilbao-ilusioa?groupingIdOrigin=HyRIrDcezyttgx1vL%252bs8ew%253d%253d
+								107 text  sobre textiles, tazas y accesorios a partir de tus propios diseños.
+							108 container
+								109 AXListMarker • 
+								110 text Yumilab . Ofrecen 
+								111 link Description: regalos personalizables centrados en la roseta de Bilbao, Value: yumilab.com/es/baldosa-bilbao/personalizacion-roseta-bilbao/
+								112 text  mediante grabado láser y diseño a medida para bodas, cumpleaños o aniversarios.
+								113 link Description: Creaciones Bilbao, Value: tienda.creacionesbilbao.com/1276-articulos-personalizados
+								114 button Creaciones Bilbao (+5) - Resultados relacionados
+									115 text Creaciones Bilbao
+									116 text  +5
+						117 heading Retratos, ilustración y cerámica por encargo, Value: 4
+							118 text Retratos, ilustración y cerámica por encargo
+						119 text Para un regalo completamente exclusivo creado desde cero según tus indicaciones, puedes contactar directamente con talleres y artistas de la zona.
+						120 content list
+							121 container
+								122 AXListMarker • 
+								123 text Estudio Arrieta . En Calle Arbidea 12 (Txurdinaga) realizan 
+								124 link Description: cuadros y retratos por encargo, Value: estudioarrieta.com/pintar-cuadros-por-encargo-una-experiencia-artistica-personalizada-en-estudio-arrieta/
+								125 text  en estilos que van desde el realismo hasta la abstracción moderna, acompañando el proceso desde los bocetos iniciales.
+							126 container
+								127 AXListMarker • 
+								128 text Espacio Arte . Aceptan 
+								129 link Description: encargos de dibujo y pintura, Value: espacioarte.eus/encargos/
+								130 text  sobre distintos soportes y tamaños, con plazos de entrega aproximados de dos semanas para técnicas secas en blanco y negro y un mes para obras a color.
+							131 container
+								132 AXListMarker • 
+								133 text Ilustraciones MaryF . Proyecto de la artista bilbaína Itxaso Goitia centrado en 
+								134 link Description: ilustraciones personalizadas por encargo, Value: instagram.com/ilustracionesmaryf/
+								135 text  para retratos o recuerdos especiales.
+							136 container
+								137 AXListMarker • 
+								138 text Iratxe Cerámica . Taller en la zona de Getxo (Bizkaia) que elabora 
+								139 link Description: piezas de cerámica artesanal personalizada, Value: iratxebilbao.com/ceramica-artesanal-personalizada-bizkaia/
+								140 text  hechas a mano para decoración, menaje o trofeos conmemorativos.
+								141 link Description: estudioarrieta.com, Value: estudioarrieta.com/pintar-cuadros-por-encargo-una-experiencia-artistica-personalizada-en-estudio-arrieta/
+								142 button estudioarrieta.com (+4) - Resultados relacionados
+									143 text estudioarrieta.com
+									144 text  +4
+						145 text Para ayudarte a afinar la búsqueda con la opción más adecuada, cuéntame:
+						146 content list
+							147 container
+								148 AXListMarker • 
+								149 text ¿Qué  tipo de regalo  prefieres (un retrato, cerámica, decoración o un detalle con motivos de Bilbao)?
+							150 container
+								151 AXListMarker • 
+								152 text ¿Para qué  ocasión o fecha  lo necesitas (para calcular los tiempos de producción)?
+							153 container
+								154 AXListMarker • 
+								155 text ¿Cuál es tu  presupuesto aproximado ?
+						156 container
+							157 text Las respuestas de la IA pueden contener errores. 
+							158 link Description: Más información sobre el Modo IA, Value: support.google.com/websearch?p=aimode
+						159 button Copiar texto
+						160 button Compartir
+						161 container fbproxyPe7xpf_9d_0
+							162 checkbox Description: Buena respuesta, Value: 0
+							163 checkbox Description: Mala respuesta, Value: 0
+						164 button (collapsed) Description: Más opciones para la respuesta: regalos artísticos personalizados Bilbao, Secondary Actions: Expand
+						165 container
+							166 content list
+								167 container
+									168 link Description: Orriak - Regalos y Detalles Originales en Bilbao realizados a mano, Value: orriak.com/
+									169 text Orriak
+									170 button Description: Acerca de este resultado, ID: snui-atr-rLH9apTVLNmdzMsP9LyBSA_nhmycs_5
+									171 text Orriak - Regalos y Detalles Originales en Bilbao realizados a mano
+									172 text Bilbao, regalos y detalles originales hechos a mano, souvenirs del País Vasco y Bilbao. Productos (66), Gigantes / Erraldoiak (59)
+								173 container
+									174 link Description: Bilbao Ilusioa - EUP, Value: eup.bbk.eus/es-ES/bilbao-ilusioa?groupingIdOrigin=HyRIrDcezyttgx1vL%252bs8ew%253d%253d
+									175 text BBK Banku-fundazioa
+									176 button Description: Acerca de este resultado, ID: snui-atr-rLH9apTVLNmdzMsP9LyBSA_nhmycs_9
+									177 text Bilbao Ilusioa - EUP
+									178 text Bilbao Ilusioa, situada en la céntrica calle Bidebarrieta 16, en el corazón del Casco Viejo de Bilbao, es una tienda especializada...
+								179 container
+									180 link Description: Creaciones Bilbao – Artesanía y diseño que dan vida a tus ideas, Value: creacionesbilbao.com/
+									181 text Creaciones Bilbao
+									182 button Description: Acerca de este resultado, ID: snui-atr-rLH9apTVLNmdzMsP9LyBSA_nhmycs_13
+									183 text Creaciones Bilbao – Artesanía y diseño que dan vida a tus ideas
+									184 text * Entidad: Creaciones Bilbao * Ubicación: Euskadi * Actividad: Decoración, diseño, fabricación artesanal personalizada e instalaci...
+							185 button (collapsed) Description: Mostrar todos los resultados relacionados, Secondary Actions: Expand
+					32 container
+						33 text entry area (settable) Pregunta lo que quieras
+						34 pop up button (collapsed) Description: Añade archivos y herramientas, y selecciona un modelo, Secondary Actions: Expand
+						35 button Micrófono
+		186 text La respuesta de Modo IA está lista

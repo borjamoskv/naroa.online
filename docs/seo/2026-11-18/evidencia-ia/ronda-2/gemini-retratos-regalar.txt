@@ -1,0 +1,39 @@
+heading Has dicho retratos personalizados para regalar Bilbao, Value: 5
+									56 text Has dicho  retratos personalizados para regalar Bilbao
+								57 text retratos personalizados para regalar Bilbao
+							58 button Copiar petición
+							59 button Editar
+							60 container
+								61 heading Gemini ha dicho, Value: 6
+									62 text Gemini ha dicho
+								63 container model-response-message-contentr_a272cf5630270ed4
+									64 container
+										65 text En Bilbao tienes desde talleres de pintura e ilustración a medida en zonas como el Casco Viejo,  Indautxu o Bilbao La Vieja hasta estudios de fotografía de autor y retratos de iris.  Cuéntame un par de detalles sobre el tipo de retrato,  presupuesto y plazos para recomendarte los estudios o artistas locales que mejor encajen con tu regalo.
+									66 container
+										67 text ¿Qué estilo o técnica de retrato buscas? Paso 1/4
+										68 checkbox Pintura tradicional (óleo, acuarela, carboncillo), Value: 0
+										69 checkbox Ilustración personalizada o caricatura, Value: 0
+										70 checkbox Sesión de fotografía de estudio (vale regalo), Value: 0
+										71 checkbox Fotografía artística de iris, Value: 0
+										72 checkbox No estoy seguro / Ver las mejores opciones, Value: 0
+										73 text entry area (settable) Ej. Retrato pop-art en lienzo, grabado...
+										74 button Saltar
+										75 button (disabled) Siguiente
+								76 button Rehacer
+								77 button Copiar
+								78 button Mostrar más opciones
+					30 container
+						31 container
+							32 pop up button (collapsed) Description: Subidas y herramientas, Secondary Actions: Expand
+							33 container
+								34 text entry area (settable) Description: Introduce una petición para Gemini, Value: 
+
+									79 text Pregunta a Gemini
+							36 container
+								37 pop up button (collapsed) Description: Abrir selector de modo, actualmente Carbon, Secondary Actions: Expand
+								80 container
+									81 checkbox Description: Dictar (⌘⇧D), Value: 0
+						51 text Gemini es una IA y puede cometer errores, incluso sobre personas. 
+						52 link Description: Tu privacidad y Gemini Se abre en una ventana nueva, Value: support.google.com/gemini?p=privacy_notice
+
+The focused UI element is 34 text entry area (settable) Description: Introduce una petición para Gemini, Value: 
