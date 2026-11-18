@@ -1517,18 +1517,10 @@ html.motion-off .game-over-continue span { animation: none; }
     opacity: 1 !important;
   }
 }
-[data-kinetic-card] {
-  transform: perspective(1100px) translate3d(0, 0, var(--card-z, 0px)) rotateX(var(--card-rx, 0deg)) rotateY(var(--card-ry, 0deg));
-  transform-style: preserve-3d;
-  will-change: transform;
-}
 .editorial .chapter,
 .editorial .timeline-entry {
   transform: skewY(var(--editorial-velocity-skew, 0deg));
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-}
-html:not(.motion-opt-in) [data-kinetic-card] {
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s var(--ease-out), border-color 0.28s var(--ease-out);
 }
 
 /* --- La Pensadora -> Baroque Farrokh (Freddie) Collage Lip-Cutout Kiss Volley --- */

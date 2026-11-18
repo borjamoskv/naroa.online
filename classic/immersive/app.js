@@ -6,6 +6,30 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  // Cinemática con el reloj, no con los fotogramas: cada muelle avanza con la solución exacta del oscilador
+  // amortiguado para el tiempo real transcurrido, así que a 60, 120 o 144 Hz recorre la misma curva. Se da por
+  // su frecuencia propia (ω, rad/s) y su amortiguamiento (ζ; por debajo de 1 rebota un poco); los valores son
+  // los de los muelles que se afinaron a 60 Hz. Las velocidades van en unidades por segundo.
+  const SPRINGS = { touch: [36.9, 0.6], pan: [34.2, 0.51], panTilt: [33, 0.56] };
+  const springOut = { x: 0, v: 0 };
+  function spring(x, v, target, dt, [omega, zeta]) {
+    const e = x - target, zw = zeta * omega, decay = Math.exp(-zw * dt);
+    const wd = omega * Math.sqrt(1 - zeta * zeta), c = Math.cos(wd * dt), s = Math.sin(wd * dt);
+    springOut.x = target + decay * (e * c + (v + zw * e) / wd * s);
+    springOut.v = decay * (v * c - (omega * omega * e + zw * v) / wd * s);
+    return springOut;
+  }
+  // Seguimiento de primer orden: `rate` es la fracción del camino que recorría en un fotograma de 60 Hz.
+  const follow = (x, target, rate, dt) => target + (x - target) * Math.pow(1 - rate, dt * 60);
+  // Segundos desde el fotograma anterior (un tirón cuenta como mucho 0,1 s). El primero tras una pausa dura lo
+  // que suelen durar los de esta pantalla: contarlo siempre como 1/60 adelantaba medio fotograma a 120 Hz.
+  let frameInterval = 1 / 60;
+  function frameDt(last, now) {
+    if (!(last > 0)) return frameInterval;
+    const dt = clamp((now - last) / 1000, 0, 0.1);
+    if (dt > 0.002 && dt < 0.05) frameInterval += (dt - frameInterval) * 0.1;
+    return dt;
+  }
   // Responsive artwork variants — mirrors RESPONSIVE_WIDTHS in tools/build_immersive_site.py.
   // Every "-view.webp" (1800px, q88) has "-w{N}.webp|avif" siblings; the q88 view is kept for
   // the enlarged fit view. The choice is container size × DPR (≤ 2), cover-aware.
@@ -1854,59 +1878,54 @@
     track.style.setProperty('--journey-length', `${journey.total * 100}svh`);
     document.documentElement.classList.add('gallery-scroll');
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-    const pan = { x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0, vrx: 0, vry: 0, tx: 0, ty: 0, trx: 0, try: 0, frame: null };
+    const pan = { x: 0, y: 0, rx: 0, ry: 0, vx: 0, vy: 0, vrx: 0, vry: 0, tx: 0, ty: 0, trx: 0, try: 0, last: 0, frame: null };
     let cameraRestTimer = null, lastScrollPixels = 0;
     // Aviso de temporada en la cabecera: acompaña la llegada y el umbral, no el recorrido.
     const seasonNav = document.querySelector('.season-nav');
     let seasonHome = null;
-    function stepPan() {
+    function stepPan(now = performance.now()) {
       pan.frame = null;
-      if (reduced.matches || state.fit || !stage.classList.contains('is-resting')) {
-        pan.x = pan.y = pan.rx = pan.ry = pan.vx = pan.vy = pan.vrx = pan.vry = pan.tx = pan.ty = pan.trx = pan.try = 0;
-        stage.style.setProperty('--pan-x', '0px');
-        stage.style.setProperty('--pan-y', '0px');
-        stage.style.setProperty('--pan-rx', '0deg');
-        stage.style.setProperty('--pan-ry', '0deg');
-        stage.style.setProperty('--pan-vx', '0');
-        stage.style.setProperty('--pan-vy', '0');
-        stage.style.setProperty('--pan-vrx', '0');
-        stage.style.setProperty('--pan-vry', '0');
-        return;
-      }
-      const dx = pan.tx - pan.x;
-      const dy = pan.ty - pan.y;
-      const drx = pan.trx - pan.rx;
-      const dry = pan.try - pan.ry;
-      pan.vx = pan.vx * 0.56 + dx * 0.24;
-      pan.vy = pan.vy * 0.56 + dy * 0.24;
-      pan.vrx = pan.vrx * 0.54 + drx * 0.22;
-      pan.vry = pan.vry * 0.54 + dry * 0.22;
+      if (reduced.matches || state.fit) { resetPan(); return; }
+      // Con la cámara en marcha la obra no salta a su sitio: vuelve con el mismo muelle (antes, de golpe en un
+      // fotograma, hasta 6,5 px y 1,7° al empezar el scroll con el puntero lejos del centro).
+      if (!stage.classList.contains('is-resting')) pan.tx = pan.ty = pan.trx = pan.try = 0;
+      const dt = frameDt(pan.last, now);
+      pan.last = now;
+      let s = spring(pan.x, pan.vx, pan.tx, dt, SPRINGS.pan); pan.x = s.x; pan.vx = s.v;
+      s = spring(pan.y, pan.vy, pan.ty, dt, SPRINGS.pan); pan.y = s.x; pan.vy = s.v;
+      s = spring(pan.rx, pan.vrx, pan.trx, dt, SPRINGS.panTilt); pan.rx = s.x; pan.vrx = s.v;
+      s = spring(pan.ry, pan.vry, pan.try, dt, SPRINGS.panTilt); pan.ry = s.x; pan.vry = s.v;
       if (
-        Math.abs(dx) < 0.06 && Math.abs(dy) < 0.06 &&
-        Math.abs(drx) < 0.025 && Math.abs(dry) < 0.025 &&
-        Math.abs(pan.vx) < 0.03 && Math.abs(pan.vy) < 0.03 &&
-        Math.abs(pan.vrx) < 0.015 && Math.abs(pan.vry) < 0.015
+        Math.abs(pan.tx - pan.x) < 0.06 && Math.abs(pan.ty - pan.y) < 0.06 &&
+        Math.abs(pan.trx - pan.rx) < 0.025 && Math.abs(pan.try - pan.ry) < 0.025 &&
+        Math.abs(pan.vx) < 1.8 && Math.abs(pan.vy) < 1.8 &&
+        Math.abs(pan.vrx) < 0.9 && Math.abs(pan.vry) < 0.9
       ) {
         pan.x = pan.tx;
         pan.y = pan.ty;
         pan.rx = pan.trx;
         pan.ry = pan.try;
         pan.vx = pan.vy = pan.vrx = pan.vry = 0;
+        pan.last = 0;
       } else {
-        pan.x += pan.vx;
-        pan.y += pan.vy;
-        pan.rx += pan.vrx;
-        pan.ry += pan.vry;
         pan.frame = requestAnimationFrame(stepPan);
       }
       stage.style.setProperty('--pan-x', `${pan.x.toFixed(2)}px`);
       stage.style.setProperty('--pan-y', `${pan.y.toFixed(2)}px`);
       stage.style.setProperty('--pan-rx', `${pan.rx.toFixed(2)}deg`);
       stage.style.setProperty('--pan-ry', `${pan.ry.toFixed(2)}deg`);
-      stage.style.setProperty('--pan-vx', pan.vx.toFixed(3));
-      stage.style.setProperty('--pan-vy', pan.vy.toFixed(3));
-      stage.style.setProperty('--pan-vrx', pan.vrx.toFixed(3));
-      stage.style.setProperty('--pan-vry', pan.vry.toFixed(3));
+      // Las velocidades se publican, como antes, por fotograma de 60 Hz.
+      stage.style.setProperty('--pan-vx', (pan.vx / 60).toFixed(3));
+      stage.style.setProperty('--pan-vy', (pan.vy / 60).toFixed(3));
+      stage.style.setProperty('--pan-vrx', (pan.vrx / 60).toFixed(3));
+      stage.style.setProperty('--pan-vry', (pan.vry / 60).toFixed(3));
+    }
+    // La cámara echa a andar: el paneo vuelve a cero con su muelle. `resetPan` lo pone a cero de golpe, para los
+    // saltos de obra, el modo sin efectos y «Ver imagen completa».
+    function releasePan() {
+      if (!pan.tx && !pan.ty && !pan.trx && !pan.try && !pan.x && !pan.y && !pan.rx && !pan.ry) return;
+      pan.tx = pan.ty = pan.trx = pan.try = 0;
+      if (pan.frame === null) pan.frame = requestAnimationFrame(stepPan);
     }
     function schedulePan(tx, ty) {
       if (reduced.matches || state.fit || !stage.classList.contains('is-resting')) return;
@@ -3309,7 +3328,7 @@
       $('#page-schema').textContent = JSON.stringify({ '@context': 'https://schema.org', '@type': 'VisualArtwork', name: p.title, url: 'https://naroagutierrezgil.com' + url, description: p.story, image: p.photos.map(ph => 'https://naroagutierrezgil.com' + ph.original), creator: { '@type': 'Person', name: 'Naroa Gutiérrez Gil' } });
     }
     const SCENE_ACCENTS = ['#edbca4', '#f7d594', '#ff69b4', '#93c572', '#6897ff', '#f4d06f', '#e07a5f'];
-    const heroPointer = { x: 0, y: 0, tx: 0, ty: 0, raf: null };
+    const heroPointer = { x: 0, y: 0, tx: 0, ty: 0, last: 0, raf: null };
 
     function initMonocleAnamorphicShader(container) {
       if (!container || typeof window === 'undefined') return null;
@@ -3491,13 +3510,15 @@
       return [Number.isFinite(x) ? x / 100 : 0.46, Number.isFinite(y) ? y / 100 : 0.395];
     };
 
-    function stepHeroPointer() {
+    function stepHeroPointer(now = performance.now()) {
       heroPointer.raf = null;
-      if (!heroThresholdEl || reduced.matches || state.fit || motion.pose.distance >= 0.36) return;
+      if (!heroThresholdEl || reduced.matches || state.fit || motion.pose.distance >= 0.36) { heroPointer.last = 0; return; }
       const dx = heroPointer.tx - heroPointer.x;
       const dy = heroPointer.ty - heroPointer.y;
-      heroPointer.x += dx * 0.14;
-      heroPointer.y += dy * 0.14;
+      const dt = frameDt(heroPointer.last, now);
+      heroPointer.last = now;
+      heroPointer.x = follow(heroPointer.x, heroPointer.tx, 0.14, dt);
+      heroPointer.y = follow(heroPointer.y, heroPointer.ty, 0.14, dt);
       const damp = clamp(1 - motion.pose.distance / 0.36, 0, 1);
       const mx = heroPointer.x * damp;
       const my = heroPointer.y * damp;
@@ -3511,7 +3532,7 @@
       if (monocleShader) monocleShader.render(mx, my, performance.now() * 0.001);
       if (Math.abs(dx) > 0.0008 || Math.abs(dy) > 0.0008) {
         heroPointer.raf = requestAnimationFrame(stepHeroPointer);
-      }
+      } else heroPointer.last = 0;
     }
     if (heroThresholdEl) {
       stage.addEventListener('pointermove', e => {
@@ -4862,7 +4883,8 @@
       motion.frame = null;
       if (document.querySelector('dialog[open]')) return;
       const still = state.fit || reduced.matches;
-      const dt = motion.lastTime > 0 ? clamp((now - motion.lastTime) / 16.6667, 0.5, 2.2) : 1;
+      // dt en fotogramas de 60 Hz; hasta 240 Hz sin recortar (con 0,5 de mínimo, a 144 Hz la cámara iba un 20 % rápida).
+      const dt = motion.lastTime > 0 ? clamp((now - motion.lastTime) / 16.6667, 0.25, 2.2) : 1;
       motion.lastTime = now;
       const delta = motion.target - motion.current;
       if (still || Math.abs(delta) < 0.00012) {
@@ -4895,7 +4917,8 @@
         const instVel = step / dt;
         const accel = clamp((instVel - motion.velocity) * 24, -1, 1);
         motion.current += step;
-        motion.velocity = motion.velocity * 0.68 + instVel * 0.32;
+        const keepVelocity = Math.pow(0.68, dt);
+        motion.velocity = motion.velocity * keepVelocity + instVel * (1 - keepVelocity);
         const energy = clamp(Math.abs(delta) * 2.4, 0, 1);
         const normVel = clamp(motion.velocity * 18, -1, 1);
         const tension = clamp(energy * 0.65 + Math.abs(normVel) * 0.35, 0, 1);
@@ -4930,11 +4953,12 @@
       if (motion.navigation !== null && Math.abs(position - motion.navigation) < .002) motion.navigation = null;
       if (Math.abs(pose.distance - motion.pose.distance) > .0004) {
         const pixels = motion.current * geometry.unit;
-        const instSkew = ((pixels - lastScrollPixels) / Math.max(0.5, dt)) * 0.032;
+        const instSkew = ((pixels - lastScrollPixels) / Math.max(0.25, dt)) * 0.032;
+        const keepSkew = Math.pow(0.65, dt);
         const prevSkew = parseFloat(stage.style.getPropertyValue('--velocity-skew')) || 0;
-        const skew = clamp(prevSkew * 0.65 + instSkew * 0.35, -3.2, 3.2);
+        const skew = clamp(prevSkew * keepSkew + instSkew * (1 - keepSkew), -3.2, 3.2);
         stage.style.setProperty('--velocity-skew', `${(Math.abs(skew) < 0.03 ? 0 : skew).toFixed(2)}deg`);
-        leaveFit(); resetDwell(); resetPan(); travelCamera(); closeMore();
+        leaveFit(); resetDwell(); releasePan(); travelCamera(); closeMore();
         lastScrollPixels = pixels;
       }
       motion.pose = pose;
@@ -4977,7 +5001,7 @@
     }
     function change(next) {
       if (document.querySelector('dialog[open]') || next < 0 || next >= works.length) return;
-      leaveFit(); resetPan(); metadata();
+      leaveFit(); releasePan(); metadata();
       motion.navigation = next;
       // Nearby controls use the browser's smooth scroll; catalogue jumps go directly there.
       moveTo(next, Math.abs(next - motion.position) <= 2);
@@ -5486,7 +5510,7 @@
         change(Math.floor(cur) === Math.ceil(cur) ? Math.round(cur) - 1 : Math.floor(cur));
       }
     });
-    function resetPan() { if (pan.frame !== null) cancelAnimationFrame(pan.frame); pan.x = pan.y = pan.rx = pan.ry = pan.vx = pan.vy = pan.vrx = pan.vry = pan.tx = pan.ty = pan.trx = pan.try = 0; pan.frame = null; stage.style.setProperty('--pan-x', '0px'); stage.style.setProperty('--pan-y', '0px'); stage.style.setProperty('--pan-rx', '0deg'); stage.style.setProperty('--pan-ry', '0deg'); stage.style.setProperty('--pan-vx', '0'); stage.style.setProperty('--pan-vy', '0'); stage.style.setProperty('--pan-vrx', '0'); stage.style.setProperty('--pan-vry', '0'); }
+    function resetPan() { if (pan.frame !== null) cancelAnimationFrame(pan.frame); pan.x = pan.y = pan.rx = pan.ry = pan.vx = pan.vy = pan.vrx = pan.vry = pan.tx = pan.ty = pan.trx = pan.try = pan.last = 0; pan.frame = null; stage.style.setProperty('--pan-x', '0px'); stage.style.setProperty('--pan-y', '0px'); stage.style.setProperty('--pan-rx', '0deg'); stage.style.setProperty('--pan-ry', '0deg'); stage.style.setProperty('--pan-vx', '0'); stage.style.setProperty('--pan-vy', '0'); stage.style.setProperty('--pan-vrx', '0'); stage.style.setProperty('--pan-vry', '0'); }
     stage.addEventListener('pointermove', e => {
       if (reduced.matches || state.fit || !stage.classList.contains('is-resting')) return;
       if (heroThresholdEl && motion.pose.distance < 0.36) return;
@@ -5991,10 +6015,10 @@
     function pageParallax(now) {
       frame = null;
       const ts = typeof now === 'number' ? now : performance.now();
-      const dt = parallaxLastTime > 0 && ts >= parallaxLastTime ? clamp((ts - parallaxLastTime) / 16.6667, 0.5, 2.2) : 1;
+      const dt = parallaxLastTime > 0 && ts >= parallaxLastTime ? clamp((ts - parallaxLastTime) / 16.6667, 0.25, 2.2) : 1;
       parallaxLastTime = ts;
       const damp = Math.pow(0.48, dt);
-      const springK = 0.26 * dt;
+      const secs = dt / 60;
       const vh = innerHeight || 800;
       let needsNextFrame = false;
       const scrollDelta = scrollY - parallaxLastScrollY;
@@ -6003,7 +6027,7 @@
         editorialSkew = 0;
         document.documentElement.style.setProperty('--editorial-velocity-skew', '0deg');
       } else {
-        const instSkew = clamp((scrollDelta / Math.max(0.5, dt)) * 0.018, -1.35, 1.35);
+        const instSkew = clamp((scrollDelta / Math.max(0.25, dt)) * 0.018, -1.35, 1.35);
         editorialSkew = editorialSkew * damp + instSkew * (1 - damp);
         if (Math.abs(editorialSkew) < 0.015 && Math.abs(scrollDelta) < 0.1) {
           editorialSkew = 0;
@@ -6012,7 +6036,7 @@
         }
         document.documentElement.style.setProperty('--editorial-velocity-skew', `${editorialSkew.toFixed(3)}deg`);
         // El mismo scroll marca el pulso de la banda sonora, en alturas de pantalla por segundo.
-        soundscape?.frame({ mode: 'page', phase: 'scroll', distance: scrollY / vh, velocity: (scrollDelta / Math.max(0.5, dt)) * 60 / vh });
+        soundscape?.frame({ mode: 'page', phase: 'scroll', distance: scrollY / vh, velocity: (scrollDelta / Math.max(0.25, dt)) * 60 / vh });
       }
       sections.forEach(section => {
         const r = section.getBoundingClientRect(); if (r.bottom < -120 || r.top > vh + 120) return;
@@ -6030,13 +6054,12 @@
           st.vShift = 0;
           target.style.transform = '';
         } else {
-          const dShift = desiredShift - st.shift;
-          st.vShift = st.vShift * damp + dShift * springK;
-          if (Math.abs(dShift) < 0.12 && Math.abs(st.vShift) < 0.08) {
+          const s = spring(st.shift, st.vShift, desiredShift, secs, SPRINGS.touch);
+          st.shift = s.x; st.vShift = s.v;
+          if (Math.abs(desiredShift - st.shift) < 0.12 && Math.abs(st.vShift) < 4.8) {
             st.shift = desiredShift;
             st.vShift = 0;
           } else {
-            st.shift += st.vShift;
             needsNextFrame = true;
           }
           const depthScale = 1.08 + (1 - Math.abs(progress - 0.5) * 2) * 0.024;
@@ -6045,13 +6068,12 @@
         const copy = $('.page-hero-copy', section);
         if (copy) {
           const desiredExit = clamp(-r.top / vh, 0, 1);
-          const dExit = desiredExit - st.exit;
-          st.vExit = st.vExit * damp + dExit * springK;
-          if (reduced.matches || (Math.abs(dExit) < 0.0015 && Math.abs(st.vExit) < 0.001)) {
+          const s = spring(st.exit, st.vExit, desiredExit, secs, SPRINGS.touch);
+          st.exit = s.x; st.vExit = s.v;
+          if (reduced.matches || (Math.abs(desiredExit - st.exit) < 0.0015 && Math.abs(st.vExit) < 0.06)) {
             st.exit = desiredExit;
             st.vExit = 0;
           } else {
-            st.exit += st.vExit;
             needsNextFrame = true;
           }
           const exit = st.exit;
@@ -6148,21 +6170,20 @@
 
     // 2. Lente de Rayos X del Monóculo sobre figuras a sangre (con seguimiento inercial por subpasos)
     xrays.forEach(fig => {
-      const xr = { x: 50, y: 50, r: 0, tx: 50, ty: 50, tr: 0, frame: null };
+      const xr = { x: 50, y: 50, r: 0, tx: 50, ty: 50, tr: 0, last: 0, frame: null };
       fig.style.setProperty('--xray-x', '50%');
       fig.style.setProperty('--xray-y', '50%');
       fig.style.setProperty('--xray-r', '0px');
-      function stepXray() {
+      function stepXray(now = performance.now()) {
         xr.frame = null;
-        const dx = xr.tx - xr.x;
-        const dy = xr.ty - xr.y;
-        const dr = xr.tr - xr.r;
-        if (Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15 && Math.abs(dr) < 0.5) {
-          xr.x = xr.tx; xr.y = xr.ty; xr.r = xr.tr;
+        if (Math.abs(xr.tx - xr.x) < 0.15 && Math.abs(xr.ty - xr.y) < 0.15 && Math.abs(xr.tr - xr.r) < 0.5) {
+          xr.x = xr.tx; xr.y = xr.ty; xr.r = xr.tr; xr.last = 0;
         } else {
-          xr.x += dx * 0.28;
-          xr.y += dy * 0.28;
-          xr.r += dr * 0.26;
+          const dt = frameDt(xr.last, now);
+          xr.last = now;
+          xr.x = follow(xr.x, xr.tx, 0.28, dt);
+          xr.y = follow(xr.y, xr.ty, 0.28, dt);
+          xr.r = follow(xr.r, xr.tr, 0.26, dt);
           xr.frame = requestAnimationFrame(stepXray);
         }
         fig.style.setProperty('--xray-x', `${xr.x.toFixed(1)}%`);
@@ -7567,22 +7588,16 @@
   const magnetTargets = $$('.art-arrows button,.hero-down,.art-story-link,.text-link,.art-index button,.share-btn,.ouroboros-loop-btn,.commission-cta-btn,.commission-pick-btn,.menu-index-pill');
   magnetTargets.forEach(el => {
     const m = { x: 0, y: 0, rot: 0, vx: 0, vy: 0, vrot: 0, tx: 0, ty: 0, trot: 0, lastTime: 0, frame: null };
-    function stepMagnet(now) {
+    function stepMagnet(now = performance.now()) {
       m.frame = null;
-      const ts = typeof now === 'number' ? now : performance.now();
-      const dt = m.lastTime > 0 && ts >= m.lastTime ? clamp((ts - m.lastTime) / 16.6667, 0.5, 2.2) : 1;
-      m.lastTime = ts;
-      const damp = Math.pow(0.48, dt);
-      const springK = 0.26 * dt;
-      const dx = m.tx - m.x;
-      const dy = m.ty - m.y;
-      const dr = m.trot - m.rot;
-      m.vx = m.vx * damp + dx * springK;
-      m.vy = m.vy * damp + dy * springK;
-      m.vrot = m.vrot * damp + dr * springK;
+      const dt = frameDt(m.lastTime, now);
+      m.lastTime = now;
+      let s = spring(m.x, m.vx, m.tx, dt, SPRINGS.touch); m.x = s.x; m.vx = s.v;
+      s = spring(m.y, m.vy, m.ty, dt, SPRINGS.touch); m.y = s.x; m.vy = s.v;
+      s = spring(m.rot, m.vrot, m.trot, dt, SPRINGS.touch); m.rot = s.x; m.vrot = s.v;
       if (
-        Math.abs(dx) < 0.06 && Math.abs(dy) < 0.06 && Math.abs(dr) < 0.03 &&
-        Math.abs(m.vx) < 0.04 && Math.abs(m.vy) < 0.04 && Math.abs(m.vrot) < 0.02
+        Math.abs(m.tx - m.x) < 0.06 && Math.abs(m.ty - m.y) < 0.06 && Math.abs(m.trot - m.rot) < 0.03 &&
+        Math.abs(m.vx) < 2.4 && Math.abs(m.vy) < 2.4 && Math.abs(m.vrot) < 1.2
       ) {
         m.x = m.tx;
         m.y = m.ty;
@@ -7590,9 +7605,6 @@
         m.vx = m.vy = m.vrot = 0;
         m.lastTime = 0;
       } else {
-        m.x += m.vx;
-        m.y += m.vy;
-        m.rot += m.vrot;
         m.frame = requestAnimationFrame(stepMagnet);
       }
       el.style.setProperty('--magnet-x', `${m.x.toFixed(2)}px`);
@@ -7628,73 +7640,9 @@
     reduced.addEventListener('change', clear);
   });
 
-  const kineticCards = $$('.work-gallery-image,.notebook-posts article,.commission-example,.commission-steps article,.timeline-entry');
-  kineticCards.forEach(card => {
-    card.setAttribute('data-kinetic-card', '');
-    const c = { rx: 0, ry: 0, z: 0, sx: 50, sy: 50, vrx: 0, vry: 0, vz: 0, vsx: 0, vsy: 0, trx: 0, try: 0, tz: 0, tsx: 50, tsy: 50, lastTime: 0, frame: null };
-    function stepCard(now) {
-      c.frame = null;
-      const ts = typeof now === 'number' ? now : performance.now();
-      const dt = c.lastTime > 0 && ts >= c.lastTime ? clamp((ts - c.lastTime) / 16.6667, 0.5, 2.2) : 1;
-      c.lastTime = ts;
-      const damp = Math.pow(0.48, dt);
-      const springK = 0.25 * dt;
-      const drx = c.trx - c.rx;
-      const dry = c.try - c.ry;
-      const dz = c.tz - c.z;
-      const dsx = c.tsx - c.sx;
-      const dsy = c.tsy - c.sy;
-      c.vrx = c.vrx * damp + drx * springK;
-      c.vry = c.vry * damp + dry * springK;
-      c.vz = c.vz * damp + dz * springK;
-      c.vsx = c.vsx * damp + dsx * springK;
-      c.vsy = c.vsy * damp + dsy * springK;
-      if (
-        Math.abs(drx) < 0.03 && Math.abs(dry) < 0.03 && Math.abs(dz) < 0.08 &&
-        Math.abs(dsx) < 0.15 && Math.abs(dsy) < 0.15 &&
-        Math.abs(c.vrx) < 0.02 && Math.abs(c.vry) < 0.02 && Math.abs(c.vz) < 0.05
-      ) {
-        c.rx = c.trx; c.ry = c.try; c.z = c.tz; c.sx = c.tsx; c.sy = c.tsy;
-        c.vrx = c.vry = c.vz = c.vsx = c.vsy = 0;
-        c.lastTime = 0;
-      } else {
-        c.rx += c.vrx;
-        c.ry += c.vry;
-        c.z += c.vz;
-        c.sx += c.vsx;
-        c.sy += c.vsy;
-        c.frame = requestAnimationFrame(stepCard);
-      }
-      card.style.setProperty('--card-rx', `${c.rx.toFixed(2)}deg`);
-      card.style.setProperty('--card-ry', `${c.ry.toFixed(2)}deg`);
-      card.style.setProperty('--card-z', `${c.z.toFixed(2)}px`);
-      card.style.setProperty('--card-spot-x', `${c.sx.toFixed(1)}%`);
-      card.style.setProperty('--card-spot-y', `${c.sy.toFixed(1)}%`);
-    }
-    card.addEventListener('pointermove', e => {
-      if ((e.pointerType && e.pointerType !== 'mouse') || reduced.matches) return;
-      const r = card.getBoundingClientRect();
-      const w = r.width || 360;
-      const h = r.height || 240;
-      const nx = clamp((e.clientX - r.left) / w - 0.5, -0.5, 0.5) * 2;
-      const ny = clamp((e.clientY - r.top) / h - 0.5, -0.5, 0.5) * 2;
-      c.trx = clamp(-ny * 3.2, -3.5, 3.5);
-      c.try = clamp(nx * 3.8, -4.0, 4.0);
-      c.tz = 6.5;
-      c.tsx = clamp((nx * 0.5 + 0.5) * 100, 0, 100);
-      c.tsy = clamp((ny * 0.5 + 0.5) * 100, 0, 100);
-      if (c.frame === null) c.frame = requestAnimationFrame(stepCard);
-    }, { passive: true });
-    const resetCard = () => {
-      c.trx = 0; c.try = 0; c.tz = 0; c.tsx = 50; c.tsy = 50;
-      if (c.frame === null && (c.rx !== 0 || c.ry !== 0 || c.z !== 0 || c.vrx !== 0 || c.vry !== 0)) {
-        c.frame = requestAnimationFrame(stepCard);
-      }
-    };
-    card.addEventListener('pointerleave', resetCard, { passive: true });
-    card.addEventListener('blur', resetCard);
-  });
-
+  // Las tarjetas (Trayectoria, Cuaderno, fotos de la obra) no se inclinan en 3D: el giro nunca llegaba a la
+  // pantalla, porque el :hover, el giro del papel o el sesgo editorial de cada una pisan su transform, y sus
+  // reglas les quitaban sus propias transiciones. Retirado el 2026-11-18.
   window.NAROA_KINETICS = {
     version: 'c5-substep-inertial-kinetics-v6',
     getState() {
@@ -7712,15 +7660,12 @@
         differentialLayerParallax: Boolean(st),
         fluidScrollCoupling: true,
         secondOrderMagnet: magnetTargets.length > 0,
-        secondOrderCards: kineticCards.length > 0,
         secondOrderSpline: true,
         secondOrderLens: true,
         gyroPan3D: Boolean(st),
         indexGaussianWave: Boolean(st),
         magneticSpring: magnetTargets.length > 0,
         magneticCount: magnetTargets.length,
-        cardTilt3D: kineticCards.length > 0,
-        cardTiltCount: kineticCards.length,
         editorialInertialParallax: !st && $$('[data-parallax]').length > 0,
         holdProgress: st ? parseFloat(st.style.getPropertyValue('--hold-progress') || '0') : 0,
         scrollEnergy: st ? parseFloat(st.style.getPropertyValue('--scroll-energy') || '0') : 0,
@@ -8672,23 +8617,20 @@
 
     // Ley 1 & 2 & 4 (INV_C5_SCROLL_SUBSTEP_DYNAMICS): Sub-step 2nd-order dt-invariant inertial follow y reposo a 0% CPU
     let splineLastTime = 0;
-    function stepSplineRig(now) {
+    function stepSplineRig(now = performance.now()) {
       portalRaf = null;
-      const ts = typeof now === 'number' ? now : performance.now();
-      const dt = splineLastTime > 0 && ts >= splineLastTime ? clamp((ts - splineLastTime) / 16.6667, 0.5, 2.2) : 1;
-      splineLastTime = ts;
-      const delta = portalState.targetU - portalState.u;
-      const damp = Math.pow(0.48, dt);
-      const springK = 0.24 * dt;
-      portalState.velocityU = Number((portalState.velocityU * damp + delta * springK).toFixed(6));
-      if (reduced.matches || (Math.abs(delta) < 0.00015 && Math.abs(portalState.velocityU) < 0.00008)) {
+      const dt = frameDt(splineLastTime, now);
+      splineLastTime = now;
+      const s = spring(portalState.u, portalState.velocityU, portalState.targetU, dt, SPRINGS.touch);
+      portalState.u = s.x;
+      portalState.velocityU = s.v;
+      if (reduced.matches || (Math.abs(portalState.targetU - portalState.u) < 0.00015 && Math.abs(portalState.velocityU) < 0.0048)) {
         portalState.u = portalState.targetU;
         portalState.velocityU = 0;
         splineLastTime = 0;
         applySplinePoseToStage(evaluateAt(portalState.u));
         return;
       }
-      portalState.u += portalState.velocityU;
       applySplinePoseToStage(evaluateAt(portalState.u));
       portalRaf = requestAnimationFrame(stepSplineRig);
     }
@@ -8751,29 +8693,22 @@
       lens.setAttribute('aria-hidden', 'true');
       document.body.appendChild(lens);
       const lensState = { x: -200, y: -200, vx: 0, vy: 0, tx: -200, ty: -200, lastTime: 0, ior: 1.48, dispersion: 0.032, active: false, raf: null };
-      function stepLens(now) {
+      function stepLens(now = performance.now()) {
         lensState.raf = null;
         if (reduced.matches) return;
-        const ts = typeof now === 'number' ? now : performance.now();
-        const dt = lensState.lastTime > 0 && ts >= lensState.lastTime ? clamp((ts - lensState.lastTime) / 16.6667, 0.5, 2.2) : 1;
-        lensState.lastTime = ts;
-        const damp = Math.pow(0.48, dt);
-        const springK = 0.26 * dt;
-        const dx = lensState.tx - lensState.x;
-        const dy = lensState.ty - lensState.y;
-        lensState.vx = lensState.vx * damp + dx * springK;
-        lensState.vy = lensState.vy * damp + dy * springK;
-        const settled = Math.hypot(dx, dy) <= 0.35 && Math.hypot(lensState.vx, lensState.vy) <= 0.18;
+        const dt = frameDt(lensState.lastTime, now);
+        lensState.lastTime = now;
+        let s = spring(lensState.x, lensState.vx, lensState.tx, dt, SPRINGS.touch); lensState.x = s.x; lensState.vx = s.v;
+        s = spring(lensState.y, lensState.vy, lensState.ty, dt, SPRINGS.touch); lensState.y = s.x; lensState.vy = s.v;
+        const settled = Math.hypot(lensState.tx - lensState.x, lensState.ty - lensState.y) <= 0.35 && Math.hypot(lensState.vx, lensState.vy) <= 10.8;
         if (settled) {
           lensState.x = lensState.tx;
           lensState.y = lensState.ty;
           lensState.vx = lensState.vy = 0;
           lensState.lastTime = 0;
-        } else {
-          lensState.x += lensState.vx;
-          lensState.y += lensState.vy;
         }
-        const velMag = Math.hypot(lensState.vx, lensState.vy);
+        // El estirón se calcula, como antes, con la velocidad por fotograma de 60 Hz.
+        const velMag = Math.hypot(lensState.vx, lensState.vy) / 60;
         const stretch = clamp(velMag * 0.012, 0, 0.18);
         const angle = velMag > 0.05 ? Math.atan2(lensState.vy, lensState.vx) * (180 / Math.PI) : 0;
         lens.style.transform = `translate3d(${(lensState.x - 42).toFixed(1)}px,${(lensState.y - 42).toFixed(1)}px,0) rotate(${angle.toFixed(1)}deg) scale(${(1 + stretch).toFixed(3)},${(1 - stretch * 0.5).toFixed(3)})`;
@@ -8781,8 +8716,13 @@
           lensState.raf = requestAnimationFrame(stepLens);
         }
       }
+      // La lente está retirada en app.css (display: none): oculta, no se calcula. Y un solo bucle a la vez: antes
+      // cada movimiento del ratón abría otro sin cerrar el anterior.
+      let lensHidden = null;
       addEventListener('pointermove', e => {
         if (reduced.matches || e.pointerType === 'touch') return;
+        if (lensHidden === null) lensHidden = getComputedStyle(lens).display === 'none';
+        if (lensHidden) return;
         lensState.tx = e.clientX;
         lensState.ty = e.clientY;
         if (!lensState.active) {
@@ -8794,7 +8734,7 @@
         const target = e.target;
         const isInteractive = target?.closest?.('a,button,summary,[data-open-photos],[data-open-story]');
         lens.classList.toggle('is-interactive', Boolean(isInteractive));
-        stepLens();
+        if (lensState.raf === null) lensState.raf = requestAnimationFrame(stepLens);
       }, { passive: true });
       window.NAROA_LIQUID_LENS = {
         getState: () => ({ ...lensState })
@@ -8859,23 +8799,28 @@
       isVisible = true;
     }
 
-    function tickPhysics() {
+    let deckLast = 0;
+    function tickPhysics(now = performance.now()) {
       rafId = null;
-      if (!isVisible && Math.abs(currentX - targetX) < 1 && Math.abs(currentY - targetY) < 1) return;
+      if (!isVisible && Math.abs(currentX - targetX) < 1 && Math.abs(currentY - targetY) < 1) { deckLast = 0; return; }
+      const dt = frameDt(deckLast, now);
+      deckLast = now;
       const dx = targetX - currentX;
       const dy = targetY - currentY;
-      currentX += dx * 0.18;
-      currentY += dy * 0.18;
-      velX = targetX - lastX;
+      currentX = follow(currentX, targetX, 0.18, dt);
+      currentY = follow(currentY, targetY, 0.18, dt);
+      // La baraja se inclina con la velocidad del puntero, contada por fotograma de 60 Hz.
+      velX = (targetX - lastX) / Math.max(dt * 60, 0.25);
       lastX = targetX;
       const targetRot = Math.max(-14, Math.min(14, velX * 0.38));
-      rot += (targetRot - rot) * 0.12;
+      rot = follow(rot, targetRot, 0.12, dt);
 
       cursorDeck.style.transform = `translate3d(${currentX.toFixed(1)}px, ${currentY.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg)`;
 
-      if (isVisible || Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      // Quieta, no gasta fotogramas: el próximo movimiento del puntero la despierta.
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(rot) > 0.05) {
         rafId = requestAnimationFrame(tickPhysics);
-      }
+      } else deckLast = 0;
     }
 
     function onPointerMove(e) {
