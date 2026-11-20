@@ -2114,7 +2114,7 @@
       if (puzzle.picture.getAttribute('href') !== works[index].cover) puzzle.picture.setAttribute('href', works[index].cover);
       // Hasta .78 del paso: salen de una en una, quedan todas sobre la mesa a la mitad y vuelven a su sitio.
       const phase = still ? 0 : clamp(fraction / .78, 0, 1);
-      puzzle.svg.style.visibility = still ? 'hidden' : 'visible';
+      puzzle.svg.style.visibility = still ? 'hidden' : 'inherit';
       scenes[index].classList.toggle('puzzle-still', still);
       if (phase > 0) layPuzzleTable(puzzle);
       const fixed = value => (Math.abs(value) < 5e-4 ? 0 : value).toFixed(3);
@@ -3612,7 +3612,7 @@
       if (/mica|brillantina|dorad|kintsugi/.test(text)) return 'mica';
       return ({ pizarra: 'chalk', caracterizacion: 'smear', objetos: 'object', collage: 'paper' })[work?.category] || '';
     }
-    function materialEdge(scene, image, work, mode, direction, fraction) {
+    function materialEdge(scene, image, work, mode, direction, fraction, outgoingScene) {
       const kind = materialOf(work); if (!kind) return;
       const k = 1 - smooth(fraction), pulse = Math.sin(fraction * Math.PI);
       if (k < 0.002) return;
@@ -3621,6 +3621,12 @@
         const jag = jaggedEdge(work.slug), amp = 7 * k, n = jag.length - 1;
         // La fibra blanca del papel roto: 1,5–6 px según el punto (otro tramo del mismo hash), y se estrecha al llegar.
         const thin = Math.min(1, k / .18), fiber = jag.map((_, i) => (1.5 + 4.5 * jag[(i * 7 + 11) % jag.length]) * thin);
+        if (outgoingScene) {
+          // `.art-scene` corta en 0%: la obra saliente aguanta detrás al menos la amplitud del rasgado para no abrir hueco.
+          const size = mode === 'V' ? geometry.height : geometry.width;
+          const shift = -Math.max(0, (1 - k) * size - (amp / 100 * size + 8 * thin));
+          outgoingScene.style.transform = `translate3d(${(mode === 'H' ? shift * direction : 0).toFixed(3)}px,${(mode === 'V' ? shift : 0).toFixed(3)}px,0)`;
+        }
         // Punto u del rasgado (u fraccionario cae sobre el tramo recto), metido `inset` px hacia dentro de la obra que entra.
         const at = (u, inset) => {
           const a = Math.floor(u), b = Math.min(n, a + 1), d = (jag[a] + (jag[b] - jag[a]) * (u - a)) * amp;
@@ -3690,6 +3696,16 @@
     // Zoom genérico: la obra siguiente no se funde sobre la que se va (se veían dos caras a la vez). Asoma por
     // un hueco recortado a mano, distinto en cada obra (hash del slug), que crece desde el centro hasta ocupar
     // la pantalla; en pizarra el hueco es un borrado de tiza, de borde difuso.
+    // «Entre tantas flores de día» es alta: la cámara la recorre de arriba (p = 0) abajo (p = 1). La foto va en
+    // cover, recortada a la caja del <img>, así que el recorrido mueve la foto dentro de la caja (object-position)
+    // y solo traslada lo que la escala agranda la caja. Antes se trasladaba la caja entera lo que sobraba de foto,
+    // y en escritorio salía de la pantalla: la obra no se veía al marcharse.
+    function floresPose(image, index, p) {
+      const scale = restZoom(index);
+      if (!(dwell.index === index && dwell.photo)) image.style.objectPosition = `50% ${(p * 100).toFixed(2)}%`;
+      image.style.transformOrigin = '50% 0%';
+      image.style.transform = `translate3d(0,${(-p * (geometry.height + 20) * (scale - 1)).toFixed(3)}px,0) scale(${scale.toFixed(5)})`;
+    }
     function zoomCut(scene, image, work, fraction, at = null) {
       const open = smooth((fraction - .30) / .42);
       if (open <= 0) { scene.style.opacity = '0'; return; }
@@ -3726,6 +3742,7 @@
       paintedScenes.forEach(index => {
         if (visible.has(index)) return;
         scenes[index].style.visibility = 'hidden'; scenes[index].style.willChange = images[index].style.willChange = 'auto';
+        if (puzzles.has(index)) puzzles.get(index).svg.style.visibility = '';
       });
       paintedScenes.clear();
       let depth = 0, diameter = 0, focus = 0;
@@ -3772,7 +3789,11 @@
           const nextSrc = coverSrc(works[index].photos[step]?.src || works[index].cover, image);
           if (image.getAttribute('src') !== nextSrc) image.src = nextSrc;
         }
-        if (still) { image.style.transform = ''; return; }
+        if (still) {
+          image.style.transform = '';
+          if (works[index].slug === 'entre-tantas-flores-de-dia' && !(dwell.index === index && dwell.photo)) image.style.objectPosition = '';
+          return;
+        }
         if (!transition) {
           const isBowie = works[index].slug === 'el-hombre-que-susurraba-a-las-estrellas';
           const isHero = index === 0;
@@ -3797,16 +3818,7 @@
               image.style.transform = `scale(${lipsZoom.toFixed(5)})`;
             }
           } else if (works[index].slug === 'entre-tantas-flores-de-dia') {
-            const naturalWidth = image.naturalWidth || 2457, naturalHeight = image.naturalHeight || 3072;
-            const isMobile = innerWidth < 760;
-            const mobileScale = isMobile ? 1.35 : 1.04;
-            const cover = Math.max((geometry.width + 20) / naturalWidth, (geometry.height + 20) / naturalHeight);
-            const pictureHeight = naturalHeight * cover * mobileScale;
-            const overflowY = Math.max(0, pictureHeight - (geometry.height + 20));
-            const travelProgress = smooth(pose.explore);
-            const travelY = -travelProgress * overflowY;
-            image.style.transformOrigin = '50% 0%';
-            image.style.transform = `translate3d(0,${travelY.toFixed(3)}px,0) scale(${mobileScale.toFixed(5)})`;
+            floresPose(image, index, smooth(pose.explore));
           } else if (works[index].slug === 'roisin') {
             image.style.transformOrigin = '61.1% 58.6%';
             const roisinZoom = 1.08 + smooth(pose.explore) * 0.16;
@@ -3927,15 +3939,7 @@
           const parallax = displacement * 2;
           const lens = restZoom(index, !outgoing) + .04 * (outgoing ? progress : 1 - progress);
           if (works[index].slug === 'entre-tantas-flores-de-dia') {
-            const naturalWidth = image.naturalWidth || 2457, naturalHeight = image.naturalHeight || 3072;
-            const isMobile = innerWidth < 760;
-            const mobileScale = isMobile ? 1.35 : 1.04;
-            const cover = Math.max((geometry.width + 20) / naturalWidth, (geometry.height + 20) / naturalHeight);
-            const pictureHeight = naturalHeight * cover * mobileScale;
-            const overflowY = Math.max(0, pictureHeight - (geometry.height + 20));
-            const yPose = outgoing ? -overflowY : 0;
-            image.style.transformOrigin = '50% 0%';
-            image.style.transform = `translate3d(0,${yPose.toFixed(3)}px,0) scale(${mobileScale.toFixed(5)})`;
+            floresPose(image, index, outgoing ? 1 : 0);
           } else if (isRaraToAmor) {
             if (outgoing) {
               const tarnish = smooth(fraction);
@@ -3950,6 +3954,9 @@
             }
             image.style.transform = `translate3d(${mode === 'H' ? parallax.toFixed(3) : '0'}%,${mode === 'V' ? parallax.toFixed(3) : '0'}%,0) scale(${lens.toFixed(5)})`;
           } else if (isTinCanPeel) {
+            // La lata se pela en su sitio, de abajo arriba, y descubre la obra siguiente, que ya espera debajo:
+            // si además subiera, entre la tapa y la obra que llega quedaría un hueco negro del tamaño del pelado.
+            scene.style.transform = 'translate3d(0px,0px,0)';
             if (outgoing) {
               const peel = smooth(fraction);
               const peelPct = (peel * 100).toFixed(2);
@@ -3990,7 +3997,7 @@
             }
           } else {
             image.style.transform = `translate3d(${mode === 'H' ? parallax.toFixed(3) : '0'}%,${mode === 'V' ? parallax.toFixed(3) : '0'}%,0) scale(${lens.toFixed(5)})`;
-            if (!outgoing) materialEdge(scene, image, works[index], mode, entry.direction, fraction);
+            if (!outgoing) materialEdge(scene, image, works[index], mode, entry.direction, fraction, scenes[base]);
           }
         } else if (mode === 'Z') {
           const close = outgoing ? smooth(fraction / .65) : 1 - smooth((fraction - .35) / .65);
