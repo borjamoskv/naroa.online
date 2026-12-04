@@ -371,7 +371,7 @@
   // Voz espacial y realimentación de los ecos cruzados [nodo, valor base].
   let lead = null, loops = [];
   let wrap = null, walls = null, wrapAt = -1;
-  let timer = null, playing = false, silent = false, resumeOnVisible = false;
+  let timer = null, playing = false, silent = false, resumeOnVisible = false, hasStarted = false;
   let barIndex = 0, eighth = 0, nextTime = 0, passes = 0, rubatoPhase = 0;
   // Suena la pieza del mes en curso, según el reloj del visitante.
   let piece = PIECES[new Date().getMonth()] || PIECES[3];
@@ -1317,9 +1317,15 @@
 
   function fade(target, seconds) {
     const now = ctx.currentTime;
-    master.gain.cancelScheduledValues(now);
-    master.gain.setValueAtTime(master.gain.value, now);
-    master.gain.linearRampToValueAtTime(target, now + seconds);
+    const gain = master.gain;
+    if (typeof gain.cancelAndHoldAtTime === 'function') {
+      gain.cancelAndHoldAtTime(now);
+    } else {
+      const current = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(current, now);
+    }
+    gain.linearRampToValueAtTime(target, now + seconds);
   }
 
   // ── Control ──────────────────────────────────────────────────────────────
@@ -1335,7 +1341,8 @@
     turn = turnGoal = 0; orbitAt = ctx.currentTime;
     nextTime = ctx.currentTime + 0.12;
     breatheEchoes();
-    fade(silent ? 0 : volume, 1.4);
+    fade(silent ? 0 : volume, hasStarted ? 0.75 : 2.2);
+    hasStarted = true;
     clearInterval(timer);
     timer = setInterval(tick, TICK_MS);
     tick();
@@ -1343,7 +1350,7 @@
     return true;
   }
 
-  function stop(seconds = 0.9) {
+  function stop(seconds = 0.28) {
     if (!playing || !ctx) return;
     playing = false;
     clearInterval(timer); timer = null;
@@ -1470,6 +1477,7 @@
   const label = button.querySelector('[data-sound-action]');
   const playAction = button.getAttribute('aria-label');
   const status = document.querySelector('[data-sound-status]');
+  const volumeInputs = document.querySelectorAll('[data-score-volume] input');
   const RESUME_KEY = 'naroa-score-on';
   const PREFERENCE_KEY = 'naroa-score-preference';
   let soundPreference = null;
@@ -1558,7 +1566,21 @@
     chooseSound(on);
     if (on) turnOn(); else turnOff();
   });
-  if (score) score.on(paint);
+  if (score) {
+    const paintVolume = ({ volume }) => {
+      const percent = String(Math.round(volume * 100));
+      for (const input of volumeInputs) {
+        if (input.value !== percent) input.value = percent;
+      }
+    };
+    for (const input of volumeInputs) {
+      input.disabled = false;
+      input.addEventListener('input', () => score.setVolume(input.valueAsNumber / 100));
+    }
+    paintVolume(score.state);
+    score.on(paintVolume);
+    score.on(paint);
+  }
   say('');
   paint();
 
@@ -1568,7 +1590,7 @@
       // Los clics de scripts no dan permiso para sonar ni consumen el primer clic del visitante.
       if (!event.isTrusted || navigator.userActivation && !navigator.userActivation.isActive) return;
       // Sonido y las entradas explícitas deciden en su propio click, una sola vez.
-      if (event.target instanceof Element && event.target.closest('[data-sound], [data-enter-gallery]')) return;
+      if (event.target instanceof Element && event.target.closest('[data-sound], [data-enter-gallery], [data-score-volume]')) return;
       cancelResume();
       chooseSound(true);
       turnOn();

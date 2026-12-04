@@ -791,6 +791,14 @@ async function eyeMatch(ui, base, points) {
   await music.flush();
   assert.equal(audio.contexts.length, 0, 'No audio context is created before a visitor gesture');
   assert.equal(audio.requests.length, 0, 'No sound files are downloaded before opt-in');
+  const level = music.find('[data-score-volume] input');
+  assert.equal(level.disabled, false);
+  assert.equal(level.value, '80');
+  level.value = '35';
+  level.dispatchEvent(new music.w.Event('input', { bubbles: true }));
+  assert.equal(music.w.NAROA_SCORE.state.volume, 0.35);
+  assert.equal(music.w.localStorage.getItem('naroa-score-volume'), '0.35');
+  assert.equal(audio.contexts.length, 0, 'Adjusting volume before entry does not start the soundtrack');
   assert.equal(music.find('[data-sound]').getAttribute('aria-label'), 'Reproducir música');
   assert.equal(music.find('[data-sound-status]').hidden, true, 'No sound card or notice is shown at rest');
   music.click('[data-sound]');
@@ -830,6 +838,10 @@ async function eyeMatch(ui, base, points) {
   music.click('[data-sound]'); await music.flush();
   assert.equal(score.playing, false); assert.equal(music.find('[data-sound]').dataset.state, 'off');
   assert.equal(music.find('[data-sound]').getAttribute('aria-label'), 'Reanudar música');
+  level.value = '50';
+  level.dispatchEvent(new music.w.Event('input', { bubbles: true }));
+  assert.equal(score.state.volume, 0.5);
+  assert.equal(score.playing, false, 'Changing the volume respects manual pause');
   audio.advance(6000); await music.flush();
   assert.equal(ctx.state, 'suspended', 'The engine suspends after the fade-out');
   assert.equal(score.state.bar, pausedBar, 'Pausing stops the musical cursor');

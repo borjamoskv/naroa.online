@@ -320,21 +320,42 @@ html.motion-opt-in.has-motion .hero-threshold.is-passed{animation-play-state:run
 html.motion-off .hero-monocle-marilyn{animation:none}
 /* …y como ahí no hay sombreador, la obra va opaca en la lente: es el único color de la página y la única puerta. */
 html.motion-off .hero-monocle-marilyn{opacity:.96;mix-blend-mode:normal}
-/* La entrada pertenece a la navegación, fuera del retrato y de la ráfaga. */
-.hero-entry{position:absolute;z-index:8;left:4.5%;right:4.5%;bottom:max(5.5rem,calc(env(safe-area-inset-bottom) + 4rem));display:flex;align-items:center;justify-content:space-between;gap:1rem;opacity:var(--entry-fade,1)}
-.hero-entry[hidden]{display:none}
-.hero-entry-actions{display:flex;align-items:center;gap:1.5rem}
-.hero-entry button{min-height:48px;font-size:1rem;font-weight:500;line-height:1.35;letter-spacing:0;text-transform:none;cursor:pointer}
-.hero-entry-primary{padding:.8rem 1.35rem;background:var(--hero-accent,#5fe3f2);color:#101310;border:1px solid transparent;box-shadow:0 4px 32px #0005}
-.hero-entry-primary:hover{background:#fffdf4}
-.hero-entry-silent,.hero-entry-effects{padding:.5rem 0;background:none;border:0;color:#fffdf4;text-shadow:0 1px 12px #000;text-decoration:underline;text-underline-offset:.3em;text-decoration-color:#fffdf470}
-.hero-entry-effects{font-size:.875rem!important}
-.hero-entry button:focus-visible{outline:2px solid #fffdf4;outline-offset:5px}
-@media(max-width:760px){
-  .hero-entry{left:6%;right:6%;bottom:max(5.5rem,calc(env(safe-area-inset-bottom) + 4rem));flex-wrap:wrap;gap:.35rem}
-  .hero-entry-actions{width:100%;gap:1rem;justify-content:space-between}
-  .hero-entry-primary{padding:.75rem 1rem}
-  .hero-entry-silent{font-size:.875rem!important}
+/* La entrada queda en el margen inferior; los números aparecen al llegar a la galería. */
+.page-home .art-stage:has(.hero-entry:not([hidden])) .art-index { visibility: hidden; }
+.hero-entry {
+  position: absolute; z-index: 8; left: 4.5%; right: 4.5%;
+  bottom: max(4.5rem, calc(env(safe-area-inset-bottom) + 3.5rem));
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.5rem;
+  padding-top: .75rem; border-top: 1px solid #fffdf455; color: #fffdf4;
+  opacity: var(--entry-fade, 1);
+}
+.hero-entry[hidden] { display: none; }
+.hero-entry-actions, .hero-entry-settings { display: flex; align-items: center; gap: 1rem; }
+.hero-entry button {
+  min-height: 48px; font-size: .9375rem; font-weight: 500; line-height: 1.35;
+  letter-spacing: 0; text-transform: none; cursor: pointer;
+}
+.hero-entry-primary, .hero-entry-silent { padding: .65rem 1.1rem; border: 1px solid; }
+.hero-entry-primary { background: #fffdf4; border-color: #fffdf4; color: #101310; }
+.hero-entry-primary:hover { background: var(--hero-accent, #5fe3f2); border-color: transparent; }
+.hero-entry-silent { background: #101310d9; border-color: #fffdf499; color: #fffdf4; }
+.hero-entry-silent:hover { background: #272622; border-color: #fffdf4; }
+.hero-entry .hero-entry-effects {
+  padding: .35rem 0; border: 0; background: none; color: #fffdf4;
+  font-size: .875rem; text-decoration: underline; text-underline-offset: .3em;
+}
+.hero-entry button:focus-visible, .score-volume input:focus-visible { outline: 2px solid #fffdf4; outline-offset: 3px; }
+.score-volume {
+  display: grid; grid-template-columns: auto minmax(3rem, 1fr); align-items: center; gap: .6rem;
+  min-height: 44px; width: min(100%, 11rem); color: #fffdf4; font-size: .875rem;
+}
+.score-volume input { width: 100%; min-width: 0; min-height: 44px; margin: 0; accent-color: var(--hero-accent, #5fe3f2); }
+@media (max-width: 760px) {
+  .hero-entry { left: 6%; right: 6%; flex-wrap: wrap; gap: .4rem; }
+  .hero-entry-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .hero-entry-actions > button { padding-inline: .5rem; }
+  .hero-entry-settings { width: 100%; justify-content: space-between; gap: .75rem; }
+  .hero-entry .hero-entry-effects { text-align: right; }
 }
 .hero-threshold-plane{position:absolute;inset:0;transform-origin:var(--lens-x) var(--lens-y);will-change:transform;transform-style:preserve-3d;rotate:x var(--hero-rx,0deg);translate:calc(var(--hero-mx,0)*-14px) calc(var(--hero-my,0)*-10px) 0}
 .hero-threshold-portrait,.hero-threshold-wink{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;transform:rotateY(var(--hero-ry,0deg)) scale(1.02)}
@@ -3542,6 +3563,7 @@ dialog.menu-dialog .menu-sound-links button { color: #edbca4; }
 dialog.menu-dialog .menu-sound-drawer-inner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; max-width: 760px; font-size: 13px; line-height: 1.5; }
 dialog.menu-dialog .menu-sound-theme { font-family: var(--font-hand); font-weight: 400; font-size: 26px; line-height: 1.1; color: #fffdf4; }
 dialog.menu-dialog .menu-sound-drawer-inner > p { flex: 1 1 260px; margin: 0; }
+dialog.menu-dialog .score-volume { flex: 0 1 11rem; }
 dialog.menu-dialog .menu-sound-links { flex: 0 0 auto; gap: 20px; margin-top: 0; }
 dialog.menu-dialog .menu-sound-links a, dialog.menu-dialog .menu-sound-links button { position: relative; font-size: 12px; text-decoration: none; padding-bottom: 5px; }
 dialog.menu-dialog .menu-sound-links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%23edbca4' stroke-width='1.6' stroke-linecap='round' opacity='0.85'/%3E%3C/svg%3E") center bottom / 100% 6px no-repeat; pointer-events: none; }

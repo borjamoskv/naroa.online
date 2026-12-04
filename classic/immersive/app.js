@@ -332,7 +332,7 @@
     // El toque que corta la ráfaga enseña el retrato; no cuenta además como «entrar en la galería».
     function swallow(event) {
       // Una entrada o pausa explícita responde incluso mientras se recoge la ráfaga.
-      if (event.target.closest?.('[data-enter-gallery],[data-effects],[data-sound]')) { reveal(); finish(); return; }
+      if (event.target.closest?.('[data-enter-gallery],[data-effects],[data-sound],[data-score-volume]')) { reveal(); finish(); return; }
       event.stopPropagation(); event.preventDefault();
     }
     // El retrato entra con su llegada de siempre mientras el lienzo de la ráfaga se funde encima.
@@ -1523,10 +1523,12 @@
       const isOpen = !menuSoundDrawer.hidden;
       menuSoundDrawer.hidden = isOpen;
       menuSoundCreditsBtn.setAttribute('aria-expanded', String(!isOpen));
+      if (!isOpen) $('[data-score-volume] input:not(:disabled)', menuSoundDrawer)?.focus();
     });
     $('[data-close-sound-drawer]', menuSoundDrawer)?.addEventListener('click', () => {
       menuSoundDrawer.hidden = true;
       menuSoundCreditsBtn.setAttribute('aria-expanded', 'false');
+      menuSoundCreditsBtn.focus();
     });
   }
   $('[data-menu-open-index]', menu)?.addEventListener('click', () => {
@@ -1534,7 +1536,7 @@
     openDialog('#index-dialog');
   });
   menu.addEventListener('keydown', e => {
-    if (!menu.open || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!menu.open || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('[data-score-volume]')) return;
     if (e.key >= '1' && e.key <= String(menuLinks.length)) {
       const idx = Number(e.key) - 1;
       const target = menuLinks[idx];
