@@ -1491,6 +1491,7 @@
   let busy = false, quiet = false, wanted = false, hasPlayed = false;
   let resume = null;
   let energy = 0, calm = 0, heading = 1, feltAt = 0, seenAt = 0, seenDistance = 0;
+  let settledWork = null, crossingAt = -Infinity;
   // Para escuchar otra pieza sin esperar al mes: `?mes=1` … `?mes=12`. No hay selector en la web.
   try {
     const pick = Number(new URLSearchParams(location.search).get('mes'));
@@ -1614,7 +1615,7 @@
     // El primer aviso tras una pausa solo fija el punto de partida.
     return gap > 250 ? 0 : travelled / (gap / 1000);
   }
-  function feel(velocity) {
+  function feel(velocity, gallery) {
     if (!score || !score.playing) { energy = calm = 0; return; }
     const speed = Math.abs(velocity);
     // Un salto de golpe (enlace, tecla, índice: más de 40 pantallas por segundo) no es un gesto: no cuenta.
@@ -1635,7 +1636,23 @@
     // El espacio gira hacia donde va el scroll, y la melodía despierta en cuanto hay movimiento.
     if (speed > 0.02) heading = Math.sign(velocity);
     score.setTurn(heading * ease(energy / 3));
-    if (energy > 0.06) score.wake(0.6 + 0.4 * ease(energy / 2.5));
+    const openness = ease(energy / 2.5);
+    if (energy > 0.06) score.wake(gallery ? 0.40 + 0.55 * openness : 0.6 + 0.4 * openness);
+  }
+  function arriveAtWork(state, velocity) {
+    const now = performance.now(), speed = Math.abs(velocity);
+    if (quiet || !score?.playing || state.mode === 'still' || speed > 40) crossingAt = -Infinity;
+    else if (state.phase === 'transition' && speed > 0.08) crossingAt = now;
+    if (state.phase !== 'hold' || !state.resting) return;
+    const arrived = settledWork !== null && state.slug !== settledWork && now - crossingAt <= 1200;
+    settledWork = state.slug;
+    crossingAt = -Infinity;
+    if (arrived) {
+      // Una llegada conserva una frase ligera y devuelve pulso y espacio al reposo.
+      score.wake(0.52);
+      score.setPace(1);
+      score.setTurn(0);
+    }
   }
 
   window.NAROA_SOUND = Object.freeze({
@@ -1649,7 +1666,10 @@
         quiet = next;
         if (score) score.setSilent(quiet);
       }
-      if (state && typeof state.velocity === 'number' && state.mode !== 'still') feel(quiet ? 0 : speedOf(state));
+      if (!state || typeof state.velocity !== 'number') return;
+      const velocity = state.mode === 'still' ? 0 : speedOf(state);
+      if (state.mode !== 'still') feel(quiet ? 0 : velocity, state.gallery);
+      if (state.gallery) arriveAtWork(state, velocity);
     },
     gameOver() {},
     getActiveMelodyInfo() { return { day: monthName(), name: title() }; },

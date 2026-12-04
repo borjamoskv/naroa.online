@@ -929,6 +929,23 @@ async function eyeMatch(ui, base, points) {
     }
     return score.state.tempo;
   };
+  const trailAudio = audioBoundary(), trail = create('/obra/marilyn-rocks/', false, undefined, trailAudio);
+  await trail.flush();
+  trail.click('[data-sound]'); await trail.flush();
+  const trailScore = trail.w.NAROA_SCORE, trailSound = trail.w.NAROA_SOUND;
+  const galleryFrame = state => trailSound.frame({ gallery: true, mode: 'V', velocity: 0, ...state });
+  galleryFrame({ slug: 'marilyn-rocks', phase: 'hold', resting: true });
+  await perform(trailAudio, trailScore, 1.8, () => galleryFrame({ slug: 'rara-avis', phase: 'transition', velocity: .24 }));
+  assert.ok(trailScore.state.intensity > .35 && trailScore.state.intensity < .46, 'A slow gallery passage leaves a light melody');
+  galleryFrame({ slug: 'rara-avis', phase: 'hold', resting: true });
+  await perform(trailAudio, trailScore, 1.8);
+  assert.ok(trailScore.state.intensity >= .50 && trailScore.state.intensity <= .53, 'Arriving holds a light phrase briefly');
+  await perform(trailAudio, trailScore, 7.2);
+  assert.equal(trailScore.state.intensity, .31, 'The arrival phrase expires on its own');
+  galleryFrame({ slug: 'rockagipsy', phase: 'hold', resting: true, velocity: 90 });
+  await perform(trailAudio, trailScore, 1.8);
+  assert.equal(trailScore.state.intensity, .31, 'A direct catalogue jump does not start an arrival phrase');
+  trail.click('[data-sound]'); trailAudio.advance(6000); trail.dom.window.close();
   const report = state => () => pacedSound.frame(state);
   pacedSound.frame({ slug: 'rockagipsy', mode: 'V', velocity: 4 });
   assert.equal(paceAudio.contexts.length, 0, 'Scrolling with the sound off creates no audio');
@@ -1498,9 +1515,10 @@ async function eyeMatch(ui, base, points) {
     assert.equal(more.getAttribute('aria-expanded'), 'false', 'The options start folded');
     assert.equal(more.getAttribute('aria-controls'), 'art-actions');
     assert.equal(tidyStage.classList.contains('is-more-open'), false);
-    for (const selector of ['[data-open-story]', '[data-effects]', '[data-fit]', '[data-open-photos]', '[data-ouroboros]']) {
+    for (const selector of ['[data-open-story]', '[data-effects]', '[data-open-photos]', '[data-ouroboros]']) {
       assert.ok(actions.querySelector(selector), `${selector} lives behind the "+"`);
     }
+    assert.ok(tidyStage.querySelector('.art-controls > [data-fit]'), 'The full image control stays next to the arrows');
     assert.ok(tidy.find('.art-more-row').previousElementSibling.matches('[data-art-copy]'), 'The "+" sits right under the title');
     tidy.click('[data-more]');
     assert.equal(more.getAttribute('aria-expanded'), 'true');

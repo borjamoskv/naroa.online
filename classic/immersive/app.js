@@ -2106,6 +2106,19 @@
     };
     const kineticTitle = $('[data-kinetic-title]', stage), caption = $('[data-art-copy]', stage);
     const state = { index: Number(stage.dataset.initial) || 0, fit: false, quiet: false, photo: 0 };
+    const fitHeader = $('header.site-nav'), fitFooter = $('.art-bottom', stage);
+    function measureFitMargins() {
+      if (!state.fit) return;
+      const stageBox = stage.getBoundingClientRect();
+      const head = fitHeader?.getBoundingClientRect().bottom || stageBox.top;
+      const notice = fitHeader?.querySelector('.season-nav')?.getBoundingClientRect().bottom || head;
+      stage.style.setProperty('--fit-top', `${Math.ceil(Math.max(head, notice) - stageBox.top + 12)}px`);
+      stage.style.setProperty('--fit-bottom', `${Math.ceil(stageBox.bottom - fitFooter.getBoundingClientRect().top + 14)}px`);
+    }
+    if (typeof ResizeObserver === 'function') {
+      const fitObserver = new ResizeObserver(measureFitMargins);
+      [stage, fitHeader, fitFooter].filter(Boolean).forEach(element => fitObserver.observe(element));
+    }
     // La pista del puzzle la escribe el script (y no app.css) para que la capa de idiomas la traduzca (§9).
     $('[data-art-material]', stage)?.setAttribute('data-puzzle-hint', 'Desliza para mezclar y volver a encajar');
     // El héroe de la sesión ocupa el sitio del inicial y hereda su pausa (§1, hold 45): con la de 25 el retrato,
@@ -5028,6 +5041,8 @@
         phase: still ? 'scroll' : transition ? 'transition' : phase === 'explore' ? 'explore' : 'hold',
         axisDirection: mode === 'H' ? entry.direction : 1,
         slug: activeSlug,
+        gallery: true,
+        resting: stage.classList.contains('is-resting'),
         // Velocidad de la cámara en alturas de pantalla por segundo: marca el pulso de la banda sonora.
         velocity: still ? 0 : motion.velocity * 60,
         flash: Number(flash.toFixed(4)),
@@ -5329,7 +5344,13 @@
     $('[data-journey-cue]', stage)?.addEventListener('click', () => {
       if (works[state.index]?.slug === 'dustin' || works[state.index]?.slug === 'game-over') change(0);
     });
-    $('[data-fit]', stage).addEventListener('click', () => { pause(); resetDwell(0); state.fit = !state.fit; images[state.index].src = state.fit ? works[state.index].photos[0].src : coverSrc(works[state.index].cover, images[state.index]); resetPan(); metadata(); render(); });
+    $('[data-fit]', stage).addEventListener('click', () => {
+      pause(); resetDwell(0); closeMore();
+      state.fit = !state.fit;
+      const image = images[state.index], work = works[state.index];
+      setArtSrc(image, state.fit ? work.photos[0].src : coverSrc(work.cover, image));
+      resetPan(); metadata(); measureFitMargins(); render();
+    });
     function enterGallery(sound = null) {
       // El gesto conserva la activación del navegador: el motor decide antes de mover la cámara.
       document.dispatchEvent(new CustomEvent('naroa:enter-gallery', { detail: { sound } }));
@@ -5347,8 +5368,7 @@
     // El fundido del pie de obra sobre el umbral depende de si el foco visible está dentro (render):
     // en reposo nadie repinta, así que se repinta al entrar o salir el foco.
     ['focusin', 'focusout'].forEach(type => $('.art-bottom', stage)?.addEventListener(type, () => requestAnimationFrame(render)));
-    // Un solo «+» junto al título: la ficha y las acciones de vista esperan plegadas para que
-    // sobre la obra solo queden título, contador y flechas. Se pliega solo en cuanto la cámara se mueve.
+    // La ficha y las acciones secundarias se pliegan al moverse la cámara; la vista completa queda a mano.
     const moreMenu = $('.art-view-actions', stage), moreStory = $('[data-open-story]', stage), moreAnchor = $('[data-art-copy]', stage);
     let closeMore = () => {};
     if (moreMenu && moreStory && moreAnchor) {
@@ -5701,8 +5721,72 @@
         say.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(-2deg)`;
         say.classList.add('is-on');
       }
-      const ZOOM = 3.2;
+      const ZOOM = 3.2, HOLD_MS = 450, HOLD_TOLERANCE = 8;
       let on = false, held = false, swallow = false, hold = null, px = 0, py = 0, loadedFor = '', original = null;
+      const restorerGuide = $('[data-restorer-guide]', stage);
+      const restorerWorks = new Set(['marilyn-rocks', 'rara-avis']);
+      const restorerKey = 'naroa-lupa-aprendida';
+      let restorerTimer = null, restorerX = 0, restorerY = 0, restorerPrompted = false, restorerLearned = false;
+      let restorerPress = null, restorerDragged = false;
+      try { restorerLearned = sessionStorage.getItem(restorerKey) === '1'; } catch {}
+      restorerGuide?.style.setProperty('--restorer-hold', `${HOLD_MS}ms`);
+      const beforeGallery = () => heroThresholdEl && !state.fit && motion.pose.distance < 0.36;
+      const lensPhase = () => ['hold', 'explore', 'still'].includes(stage.dataset.transition);
+      function imageBox(img, nw, nh) {
+        if (!img || !nw || !nh) return;
+        const rect = img.getBoundingClientRect(), style = getComputedStyle(img);
+        if (!rect.width || !rect.height) return;
+        const contain = style.objectFit === 'contain';
+        const scale = contain ? Math.min(rect.width / nw, rect.height / nh) : Math.max(rect.width / nw, rect.height / nh);
+        const [x, y] = contain ? [50, 50] : style.objectPosition.split(' ').map(value => parseFloat(value) || 50);
+        const width = nw * scale, height = nh * scale;
+        return { left: rect.left + (rect.width - width) * x / 100, top: rect.top + (rect.height - height) * y / 100, width, height };
+      }
+      function clearRestorer() {
+        if (!galleryTrigger.classList.contains('is-restorer-pointer')) return;
+        clearTimeout(restorerTimer);
+        restorerGuide.hidden = true;
+        restorerPrompted = false;
+        galleryTrigger.classList.remove('is-restorer-pointer');
+        galleryTrigger.removeAttribute('data-fluid-quiet');
+      }
+      function canGuide() {
+        if (on || state.quiet || beforeGallery() || !lensPhase() || !restorerWorks.has(works[state.index]?.slug) || document.querySelector('dialog[open]')) return false;
+        const img = images[state.index];
+        const box = imageBox(img, img?.naturalWidth, img?.naturalHeight);
+        return box && px >= box.left && px <= box.left + box.width && py >= box.top && py <= box.top + box.height;
+      }
+      function showRestorer(mode) {
+        const box = stage.getBoundingClientRect(), x = px - box.left, y = py - box.top;
+        const explain = mode === 'hover' && !restorerPrompted && !restorerLearned;
+        restorerGuide.classList.toggle('has-label', explain);
+        restorerPrompted ||= explain;
+        restorerGuide.style.setProperty('--restorer-x', `${x}px`);
+        restorerGuide.style.setProperty('--restorer-y', `${y}px`);
+        restorerGuide.classList.toggle('is-left', x > Math.max(box.width / 2, box.width - 210));
+        restorerGuide.dataset.state = mode;
+        restorerGuide.hidden = false;
+      }
+      function cancelRestorerPress(dragged = false) {
+        if (!restorerPress) return;
+        clearTimeout(hold);
+        restorerPress = null;
+        restorerDragged ||= dragged;
+        clearRestorer();
+      }
+      function trackRestorer(event) {
+        if (!restorerGuide || event.target !== galleryTrigger || event.buttons || !['mouse', 'pen'].includes(event.pointerType) || !canGuide()) { clearRestorer(); return; }
+        if (galleryTrigger.classList.contains('is-restorer-pointer') && Math.hypot(px - restorerX, py - restorerY) < 4) return;
+        restorerX = px; restorerY = py;
+        galleryTrigger.classList.add('is-restorer-pointer');
+        galleryTrigger.setAttribute('data-fluid-quiet', '');
+        restorerGuide.hidden = true;
+        clearTimeout(restorerTimer);
+        restorerTimer = setTimeout(() => {
+          if (!canGuide() || document.elementFromPoint(px, py) !== galleryTrigger) { clearRestorer(); return; }
+          showRestorer('hover');
+        }, 500);
+      }
       const radius = () => lens.offsetWidth / 2 || 110;
       // La lente enseña el original de la foto que está en escena: la principal o la que puso el pase de fotos;
       // en «Ver imagen completa», la primera.
@@ -5714,20 +5798,17 @@
       function paint() { if (!aim()) hush(); }
       function aim() {
         const img = images[state.index], src = source();
-        if (!on || !img || !src || (heroThresholdEl && !state.fit && motion.pose.distance < 0.36) || stage.dataset.transition !== 'hold' && stage.dataset.transition !== 'explore') { lens.hidden = true; return; }
+        if (!on || !img || !src || beforeGallery() || !lensPhase()) { lens.hidden = true; return; }
         if (loadedFor !== src) {
           loadedFor = src; original = new Image();
           original.onload = paint; original.src = src;
           lens.style.backgroundImage = `url("${src}")`;
         }
         const nw = original?.naturalWidth || img.naturalWidth, nh = original?.naturalHeight || img.naturalHeight;
-        const r = img.getBoundingClientRect(), cs = getComputedStyle(img);
-        if (!nw || !nh || !r.width) { lens.hidden = true; return; }
-        const contain = cs.objectFit === 'contain';
-        const k = contain ? Math.min(r.width / nw, r.height / nh) : Math.max(r.width / nw, r.height / nh);
-        const [ox, oy] = contain ? [50, 50] : cs.objectPosition.split(' ').map(v => parseFloat(v) || 50);
-        const dw = nw * k, dh = nh * k, offX = (r.width - dw) * ox / 100, offY = (r.height - dh) * oy / 100;
-        const nx = (px - r.left - offX) / dw, ny = (py - r.top - offY) / dh;
+        const box = imageBox(img, nw, nh);
+        if (!box) { lens.hidden = true; return; }
+        const { left, top, width: dw, height: dh } = box;
+        const nx = (px - left) / dw, ny = (py - top) / dh;
         if (nx < 0 || nx > 1 || ny < 0 || ny > 1) { lens.hidden = true; return; }
         // La Story y el retrato de la visita recortan photos[0]: solo cuenta la mirada sobre esa foto.
         const first = works[state.index]?.photos?.[0], onFirst = src === (first?.original || first?.src);
@@ -5738,11 +5819,12 @@
         lens.style.transform = `translate3d(${px - rad}px,${py - rad}px,0)`;
         lens.hidden = false;
         // Las anotaciones se midieron sobre photos[0]: con otra foto en escena no se enseñan.
-        read(onFirst ? works[state.index]?.readings : null, r.left + offX, r.top + offY, dw, dh, rad);
+        read(onFirst ? works[state.index]?.readings : null, left, top, dw, dh, rad);
         return true;
       }
       function set(value) {
         on = value; document.body.classList.toggle('is-lens', on);
+        if (on) clearRestorer();
         // Con la lupa encendida el pase de fotos se detiene: la foto no cambia bajo la lente.
         btn?.setAttribute('aria-pressed', String(on)); if (!on) { lens.hidden = true; hush(); clearTimeout(hold); armDwell(); }
         else {
@@ -5752,17 +5834,53 @@
         }
       }
       btn?.addEventListener('click', () => { held = false; set(!on); });
-      stage.addEventListener('pointermove', e => { px = e.clientX; py = e.clientY; if (on) paint(); }, { passive: true });
+      stage.addEventListener('pointermove', e => {
+        px = e.clientX; py = e.clientY;
+        if (on) paint();
+        else if (restorerPress) {
+          if (e.pointerId === restorerPress.id && Math.hypot(px - restorerPress.x, py - restorerPress.y) >= HOLD_TOLERANCE) cancelRestorerPress(true);
+        } else trackRestorer(e);
+      }, { passive: true });
+      galleryTrigger.addEventListener('pointerleave', () => { cancelRestorerPress(true); clearRestorer(); });
+      ['blur', 'resize'].forEach(type => addEventListener(type, () => { cancelRestorerPress(); clearRestorer(); }));
       addEventListener('pointerdown', e => {
-        if (!stage.contains(e.target) || e.target.closest('input,nav,dialog,.art-bottom button,.art-bottom a,.site-nav')) return;
+        if (e.isPrimary === false) { cancelRestorerPress(true); return; }
+        if (e.button > 0) return;
+        cancelRestorerPress(); clearRestorer(); restorerDragged = false;
+        if (on || !stage.contains(e.target) || e.target.closest('input,nav,dialog,.art-bottom button,.art-bottom a,.site-nav')) return;
         px = e.clientX; py = e.clientY; const x0 = px, y0 = py;
+        if (restorerGuide && e.target === galleryTrigger && canGuide()) {
+          restorerPress = { id: e.pointerId, x: x0, y: y0 };
+          galleryTrigger.classList.add('is-restorer-pointer');
+          galleryTrigger.setAttribute('data-fluid-quiet', '');
+          showRestorer('press');
+        }
         clearTimeout(hold);
-        hold = setTimeout(() => { if (Math.hypot(px - x0, py - y0) < 8 && !(heroThresholdEl && !state.fit && motion.pose.distance < 0.36)) { held = true; set(true); } }, 450);
+        hold = setTimeout(() => {
+          const tutorial = !!restorerPress;
+          restorerPress = null;
+          if (Math.hypot(px - x0, py - y0) >= HOLD_TOLERANCE || beforeGallery() || (tutorial && !canGuide())) { clearRestorer(); return; }
+          if (tutorial && !restorerLearned) {
+            restorerLearned = true;
+            try { sessionStorage.setItem(restorerKey, '1'); } catch {}
+          }
+          held = true;
+          set(true);
+        }, HOLD_MS);
       }, { passive: true, capture: true });
-      ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, () => { clearTimeout(hold); if (on && held) { set(false); swallow = true; setTimeout(() => { swallow = false; }, 60); } held = false; }, { passive: true, capture: true }));
+      ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, e => {
+        if (e.isPrimary === false) return;
+        clearTimeout(hold); cancelRestorerPress();
+        if (on && held) set(false);
+        if (held || restorerDragged) { swallow = true; setTimeout(() => { swallow = false; }, 60); }
+        held = false; restorerDragged = false;
+      }, { passive: true, capture: true }));
       addEventListener('click', e => { if (swallow) { e.preventDefault(); e.stopImmediatePropagation(); swallow = false; } }, true);
-      addEventListener('keydown', e => { if (e.key === 'Escape' && on) set(false); }, true);
-      addEventListener('scroll', () => { if (on && stage.dataset.transition !== 'hold' && stage.dataset.transition !== 'explore') { lens.hidden = true; hush(); } else if (on) paint(); }, { passive: true });
+      addEventListener('keydown', e => { if (e.key === 'Escape') { cancelRestorerPress(true); clearRestorer(); if (on) set(false); } }, true);
+      addEventListener('scroll', () => {
+        cancelRestorerPress(true); clearRestorer();
+        if (on && !lensPhase()) { lens.hidden = true; hush(); } else if (on) paint();
+      }, { passive: true });
     }
     // Contemplación (INV_INTERFACE_DISSOLVES): con la obra quieta, la interfaz se retira sola.
     // Vuelve con cualquier gesto del visitante; nada queda inerte, así que el teclado y el
