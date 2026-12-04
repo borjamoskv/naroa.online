@@ -136,6 +136,14 @@
    "Ikusi lana: {1} ↗"
   ],
   [
+   "^Ver las (\\d+) obras ↗$",
+   "Ikusi {1} lanak ↗"
+  ],
+  [
+   "^Ver las (\\d+) obras$",
+   "Ikusi {1} lanak"
+  ],
+  [
    "^Ver (.+)$",
    "Ikusi {1}"
   ],
@@ -762,6 +770,26 @@
   "Reverso de la lata de conservas.": "Kontserba-lataren atzealdea.",
   "Obra de Naroa Gutiérrez Gil, artista plástica y retratista en Bilbao y Bizkaia. 86 retratos en dibujo, pintura, collage, objetos intervenidos y pizarra.": "Naroa Gutiérrez Gilen lanak: artista plastikoa eta erretratugilea Bilbon eta Bizkaian. 86 erretratu marrazkian, pinturan, collagean, esku hartutako objektuetan eta arbelean.",
   "Obras y Blog": "Lanak eta Bloga",
+  "Aún no sé en qué soporte": "Oraindik ez dakit zein euskarritan",
+  "Materia: Aún no sé en qué soporte. Pulsa para cambiar.": "Materia: oraindik ez dakit zein euskarritan. Sakatu aldatzeko.",
+  "Plazo: sin fecha cerrada. Pulsa para cambiar.": "Epea: datarik gabe. Sakatu aldatzeko.",
+  "Naroa, quiero un retrato <1>de una persona</1><2> sobre </2><3/><4>Aún no sé en qué soporte</4><5/><6><7>sin fecha cerrada</7>.</6><8>. ¿Me ayudas a elegir?</8>": "Naroa, erretratu bat nahi dut <1>pertsona batena</1><2> gainean </2><3/><4>Oraindik ez dakit zein euskarritan</4><5/><6><7>datarik gabe</7>.</6><8>. Laguntzen didazu aukeratzen?</8>",
+  "Naroa, quiero un retrato de una persona. Aún no sé en qué soporte. ¿Me ayudas a elegir?": "Naroa, erretratu bat nahi dut, pertsona batena. Oraindik ez dakit zein euskarritan. Laguntzen didazu aukeratzen?",
+  ". ¿Me ayudas a elegir?": ". Laguntzen didazu aukeratzen?",
+  "sin fecha cerrada": "datarik gabe",
+  "¿Solo tienes una foto antigua?": "Argazki zahar bat besterik ez duzu?",
+  "¿Cómo queda un retrato en tela vaquera?": "Nolakoa da erretratu bat bakero-oihalean?",
+  "¿Quieres proponer una exposición?": "Erakusketa bat proposatu nahi duzu?",
+  "Proponer una exposición": "Erakusketa bat proposatu",
+  "Para Navidad, dime qué día y te confirmo si llegamos.": "Eguberrietarako, esaidazu zein egun eta baieztatuko dizut iristen garen.",
+  "Navidad · dime qué día y te confirmo si llegamos": "Eguberriak · esaidazu zein egun eta baieztatuko dizut iristen garen",
+  "Para Reyes, dime qué día y te confirmo si llegamos.": "Erregeetarako, esaidazu zein egun eta baieztatuko dizut iristen garen.",
+  "Reyes · dime qué día y te confirmo si llegamos": "Erregeak · esaidazu zein egun eta baieztatuko dizut iristen garen",
+  "Cuando elijas una materia, verás una obra.": "Materia aukeratzen duzunean, lan bat ikusiko duzu.",
+  "El estudio enseña un ejemplo hasta entonces.": "Ordura arte estudioak adibide bat erakusten du.",
+  "Escribir sobre esta obra ↗": "Idatzi lan honi buruz ↗",
+  "Custom Jaio, un retrato sobre tela vaquera cosida": "Custom Jaio, bakero-oihal josiko erretratu bat",
+  "Elige materia": "Aukeratu materia",
   "WebMCP Model Context Protocol": "WebMCP Model Context Protocol",
   "Artista plástica y retratista en Bilbao": "Artista plastikoa eta erretratugilea Bilbon",
   "Exposiciones y trayectoria": "Erakusketak eta ibilbidea",

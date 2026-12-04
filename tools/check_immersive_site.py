@@ -41,6 +41,7 @@ class Page(HTMLParser):
         self.webmcp_schema = None
         self.webmcp_text = None
         self.scenes = []
+        self.works = []
 
     def handle_starttag(self, tag, pairs):
         a = dict(pairs)
@@ -68,6 +69,8 @@ class Page(HTMLParser):
             self.gallery = a
         if "data-scene" in a:
             self.scenes.append(a["data-scene"])
+            if a.get("data-work"):
+                self.works.append(a["data-work"])
         if tag == "img":
             self.images.append(a)
         for key in ["src", "href", "data-src", "data-preview-src", "data-nature-src", "data-iris-src", "data-musicbox-src", "data-hero-src", "data-denbora-src", "data-silence-src", "data-asucar-src", "data-deltoya-src"]:
@@ -161,7 +164,11 @@ def check(output):
         assert page.meta.get("twitter:image:alt"), (file, "missing twitter:image:alt")
         if page.gallery:
             assert int(page.gallery["data-initial"]) < len(page.scenes), file
-            assert len(page.scenes) == (len({im.get("work_slug", im["slug"]) for im in series}) if route == "/series/vaivenes/" else len(expected)), (file, len(page.scenes))
+            if route == "/":
+                opening = json.loads((REPO / "classic/data/opening.json").read_text())["slugs"]
+                assert page.works == opening, (file, "homepage opening", page.works)
+            else:
+                assert len(page.scenes) == (len({im.get("work_slug", im["slug"]) for im in series}) if route == "/series/vaivenes/" else len(expected)), (file, len(page.scenes))
         for image in page.images:
             assert image.get("alt"), (file, "image without alternative text")
         for ref in page.refs:

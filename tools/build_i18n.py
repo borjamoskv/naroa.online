@@ -468,10 +468,15 @@ HEAD_SCRIPT = (
     "if(d.referrer&&d.referrer.indexOf(location.origin+'/')===0)return;"
     "if(S.indexOf(c)<0){c=null;var n=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||''];"
     "for(var i=0;i<n.length&&!c;i++){var p=String(n[i]).toLowerCase().split('-')[0];if(S.indexOf(p)>-1)c=p;else if(p==='eu'||p==='ca'||p==='gl')c='es'}c=c||'en'}"
-    "if(c!==L){var l=d.querySelector('link[rel=\"alternate\"][hreflang=\"'+c+'\"]');if(l)location.replace(new URL(l.href).pathname+location.search+location.hash)}"
+    "if(c!==L){var l=d.querySelector('link[rel=\"alternate\"][hreflang=\"'+c+'\"]');if(!l||!d.body)return;"
+    "var P={es:['Tu navegador pide otro idioma.','Ver esa versión','Seguir aquí'],en:['Your browser asks for another language.','See that version','Stay here'],eu:['Zure nabigatzaileak beste hizkuntza bat eskatzen du.','Ikusi bertsio hori','Jarraitu hemen']};"
+    "var ph=P[L]||P.es,b=d.createElement('div');b.className='lang-suggest';b.setAttribute('role','status');"
+    "var t=d.createElement('span');t.textContent=ph[0];var go=d.createElement('a');go.href=new URL(l.href).pathname+location.search+location.hash;go.setAttribute('data-lang',c);go.textContent=ph[1];"
+    "var stay=d.createElement('button');stay.type='button';stay.textContent=ph[2];stay.addEventListener('click',function(){try{localStorage.setItem(k,L)}catch(_){}b.remove()});"
+    "b.append(t,go,stay);d.body.append(b)}"
     "}catch(e){}})();</script>"
 )
-SWITCH_STYLE = "<style>.site-nav nav>a.lang-switch{letter-spacing:.14em;opacity:.72}.site-nav nav>a.lang-switch:hover,.site-nav nav>a.lang-switch:focus-visible{opacity:1}.menu-foot a.lang-switch-menu{display:inline-block;padding:.5em 0;color:#fffdf4;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.3em;letter-spacing:.08em}@media(max-width:760px){.site-nav nav>a.lang-switch{display:none}}.i18n-note{margin:0 auto;padding:2.4rem 1.5rem 3rem;max-width:44rem;text-align:center;font-size:.82rem;line-height:1.5;letter-spacing:.02em;opacity:.78}.i18n-note a{color:inherit;text-decoration:underline;text-underline-offset:.2em;white-space:nowrap}</style>"
+SWITCH_STYLE = "<style>.site-nav nav>a.lang-switch{letter-spacing:.14em;opacity:.72}.site-nav nav>a.lang-switch:hover,.site-nav nav>a.lang-switch:focus-visible{opacity:1}.menu-foot a.lang-switch-menu{display:inline-block;padding:.5em 0;color:#fffdf4;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.3em;letter-spacing:.08em}@media(max-width:760px){.site-nav nav>a.lang-switch{font-size:12px;letter-spacing:.08em}}.lang-suggest{position:fixed;z-index:40;top:76px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:.55rem .8rem;align-items:center;max-width:min(92vw,32rem);padding:.55rem .85rem;background:#14120f;color:#fffdf4;font:500 12px/1.35 var(--font-body,sans-serif);box-shadow:0 10px 28px #0008}.lang-suggest a,.lang-suggest button{color:inherit;font:inherit;background:none;border:0;padding:0;min-height:0;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}.i18n-note{margin:0 auto;padding:2.4rem 1.5rem 3rem;max-width:44rem;text-align:center;font-size:.82rem;line-height:1.5;letter-spacing:.02em;opacity:.78}.i18n-note a{color:inherit;text-decoration:underline;text-underline-offset:.2em;white-space:nowrap}</style>"
 SWITCH_LABEL = {"es": "Versión en español", "en": "English version", "eu": "Euskarazko bertsioa"}
 SWITCH_NAME = {"es": "Español", "en": "English", "eu": "Euskara"}
 
