@@ -3586,6 +3586,7 @@ dialog.menu-dialog .menu-sound-theme { font-size: 17px; line-height: 1.6; }
     padding: 6px var(--menu-right) calc(10px + env(safe-area-inset-bottom)) var(--menu-left);
   }
   dialog.menu-dialog .menu-foot > span,
+  dialog.menu-dialog .menu-foot > a[href^="mailto:"],
   dialog.menu-dialog .menu-foot > a:last-child { grid-column: 1 / -1; }
   dialog.menu-dialog .menu-foot > a { min-height: 44px; }
   dialog.menu-dialog .menu-foot > a:last-child { min-height: 44px; color: #fffdf4b8; }
