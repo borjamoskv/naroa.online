@@ -916,8 +916,21 @@ def build(output, minify=True):
     # Y en el menú, bajo «Encargos»: es donde lo encuentra quien navega en móvil, que no ve ese enlace en la cabecera.
     season_menu = ('<small class="menu-season" data-season-note data-i18n-unit="1">' + ''.join(f'<span data-until="{iso}">{esc(text)}</span>' for iso, text in season_nav_lines) + '</small>') if season_nav_lines else ''
 
+    sound_control = (
+        '<button type="button" class="sound-toggle" data-sound data-state="off"'
+        ' title="Banda sonora del mes" aria-label="Reproducir música">'
+        '<svg class="sound-playback-icon" viewBox="0 0 20 20" aria-hidden="true">'
+        '<path class="sound-play-icon" d="M6 4l10 6-10 6Z"/>'
+        '<path class="sound-pause-icon" d="M6 4h3v12H6zM11 4h3v12h-3z"/></svg>'
+        '<em class="sound-month" data-sound-month translate="no" aria-hidden="true" hidden></em>'
+        '<span data-sound-action>Reproducir música</span>'
+        '<svg class="sound-trace" viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true">'
+        '<path d="M2 6.5C18 4.2 31 7.8 47 5.6S79 3.4 95 6.1 112 5.2 118 4.4"'
+        ' pathLength="1"/></svg></button>'
+    )
+
     def header(gallery=False, season=True):
-        return f'''<header class="site-nav"><a class="signature" href="/" aria-label="Naroa Gutiérrez Gil, inicio"><span>Naroa</span><small>GUTIÉRREZ GIL</small></a><nav aria-label="Principal"><a href="/obra/#indice" data-open-index>Obras</a><a class="desktop-link" href="/retratos-por-encargo-bilbao/">Encargos</a><a class="desktop-link" href="/contacto/">Contacto</a>{'<button type="button" data-quiet>Solo obra</button>' if gallery else '<a class="desktop-link" href="/sobre-mi/">La artista</a>'}<button type="button" class="sound-toggle" data-sound title="Banda sonora del mes" aria-pressed="false"><svg class="sound-reel-icon" viewBox="0 0 24 16" aria-hidden="true"><rect x="1" y="2" width="22" height="12" rx="2.5"/><circle class="reel-wheel" cx="7.5" cy="8" r="3.2"/><circle cx="7.5" cy="8" r="0.9"/><circle class="reel-wheel" cx="16.5" cy="8" r="3.2"/><circle cx="16.5" cy="8" r="0.9"/><line x1="7.5" y1="4.8" x2="16.5" y2="4.8"/></svg><em class="sound-month" data-sound-month translate="no" aria-hidden="true" hidden></em><span>Sonido</span><svg class="sound-trace" viewBox="0 0 120 10" preserveAspectRatio="none" aria-hidden="true"><path d="M2 6.5C18 4.2 31 7.8 47 5.6S79 3.4 95 6.1 112 5.2 118 4.4" pathLength="1"/></svg></button><button type="button" data-open-menu aria-haspopup="dialog" aria-controls="menu-dialog" aria-expanded="false">Menú <span aria-hidden="true">+</span></button></nav>{season_nav if season else ''}<span class="sound-status" data-sound-status role="status" hidden></span></header>'''
+        return f'''<header class="site-nav"><a class="signature" href="/" aria-label="Naroa Gutiérrez Gil, inicio"><span>Naroa</span><small>GUTIÉRREZ GIL</small></a><nav aria-label="Principal"><a href="/obra/#indice" data-open-index>Obras</a><a class="desktop-link" href="/retratos-por-encargo-bilbao/">Encargos</a><a class="desktop-link" href="/contacto/">Contacto</a>{'<button type="button" data-quiet>Solo obra</button>' if gallery else '<a class="desktop-link" href="/sobre-mi/">La artista</a>'}{sound_control}<button type="button" data-open-menu aria-haspopup="dialog" aria-controls="menu-dialog" aria-expanded="false">Menú <span aria-hidden="true">+</span></button></nav>{season_nav if season else ''}<span class="sound-status" data-sound-status role="status" hidden></span></header>'''
 
     def dialogs():
         # Índice de obra (AGENTS.md §15). Cada enlace lleva los datos de su obra; los textos van en el HTML y se traducen con él.

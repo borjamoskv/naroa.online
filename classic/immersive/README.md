@@ -91,13 +91,13 @@ continues to use `dist/`. The Cloudflare and Vercel project identities are kept.
 
 ## Optional soundtrack
 
-The Sonido button starts and stops the piece of the current month: twelve original
+The soundtrack control plays, pauses and resumes the piece of the current month: twelve original
 pieces for piano, trombones and tape delays, one per month («Apirila» is April's). `soundscape.js` holds both the engine (`window.NAROA_SCORE`) and its
 site wiring (`window.NAROA_SOUND`). Everything is synthesised with Web Audio: no audio
 file is downloaded and no `AudioContext` exists before the visitor's gesture.
 
-There is no visual sound card. The button reflects the state through `aria-pressed`
-and `data-state` (`off`, `loading`, `playing`); `[data-sound-status]` only shows a
+There is no visual sound card. The button names the next action and changes between
+play and pause icons through `data-state` (`off`, `loading`, `playing`); `[data-sound-status]` only shows a
 plain notice when the browser blocks playback, and the control stays retryable.
 
 The music fades out when the tab is hidden and returns when it is visible again,
