@@ -3548,10 +3548,24 @@ dialog.menu-dialog .menu-name small { font-size: 12px; line-height: 1.9; }
 dialog.menu-dialog .menu-season, dialog.menu-dialog .menu-season span { font-size: 11.5px; line-height: 1.9; }
 dialog.menu-dialog .menu-sound-theme { font-size: 17px; line-height: 1.6; }
 
-@media (max-width: 760px) {
-  dialog.menu-dialog { --lens: 124vw; --lens-x: 50vw; --lens-dim: .3; --ink-x: 50%; --ink-y: 40%; }
-  dialog.menu-dialog .menu-top { padding: 14px 6%; min-height: 72px; }
-  dialog.menu-dialog .menu-layout { display: block; padding: 4px 6% 16px; }
+@media (max-width: 760px), (max-height: 500px) and (hover: none) and (pointer: coarse) {
+  dialog.menu-dialog {
+    --lens: 124vw; --lens-x: 50vw; --lens-dim: .3; --ink-x: 50%; --ink-y: 40%;
+    --menu-top-height: calc(72px + env(safe-area-inset-top));
+    --menu-left: max(6%, env(safe-area-inset-left));
+    --menu-right: max(6%, env(safe-area-inset-right));
+    height: 100dvh; overflow: hidden auto; overscroll-behavior-y: contain;
+    scroll-padding-top: calc(var(--menu-top-height) + 6px);
+  }
+  dialog.menu-dialog[open] { display: block; }
+  dialog.menu-dialog .menu-top {
+    position: sticky; top: 0; z-index: 4; min-height: var(--menu-top-height);
+    padding: calc(14px + env(safe-area-inset-top)) var(--menu-right) 14px var(--menu-left);
+    background: #2139C2;
+  }
+  dialog.menu-dialog .menu-top > #menu-heading { display: none; }
+  dialog.menu-dialog .menu-top > [data-close-dialog] { min-width: 44px; justify-content: center; }
+  dialog.menu-dialog .menu-layout { display: block; overflow: visible; padding: 4px var(--menu-right) 16px var(--menu-left); }
   dialog.menu-dialog .menu-preview-picture { pointer-events: none; top: calc(47% - var(--lens) / 2); box-shadow: 0 0 0 1px #fffdf480; }
   dialog.menu-dialog .menu-preview-caption { position: relative; left: auto; bottom: auto; max-width: none; display: flex; align-items: baseline; gap: 10px; padding-left: 12px; margin: 0 0 10px; }
   dialog.menu-dialog .menu-caption-main [data-menu-preview-label] { font-size: 9px; }
@@ -3560,14 +3574,21 @@ dialog.menu-dialog .menu-sound-theme { font-size: 17px; line-height: 1.6; }
   dialog.menu-dialog .menu-caption-actions { display: none; }
   dialog.menu-dialog .menu-preview-caption { display: none; }
   dialog.menu-dialog .menu-pages { padding: 0; mix-blend-mode: normal; }
-  dialog.menu-dialog .menu-pages > a { grid-template-columns: 24px minmax(0, 1fr) 0; column-gap: 8px; padding: .9svh 0; }
+  dialog.menu-dialog .menu-pages > a { grid-template-columns: 24px minmax(0, 1fr) 0; column-gap: 8px; min-height: 44px; padding: .9svh 0; }
   dialog.menu-dialog .menu-number { margin-top: 1.1svh; }
   dialog.menu-dialog .menu-name { display: block; font-size: min(15.4vw, 8.6svh); letter-spacing: -.07em; }
   dialog.menu-dialog .menu-name > small { display: block; font-size: 14px; margin-top: 3px; }
   dialog.menu-dialog .menu-arrow { display: none; }
   dialog.menu-dialog .menu-pages > a:is(:hover, :focus-visible) .menu-name { translate: 0 0; }
-  dialog.menu-dialog .menu-foot { padding: 6px 6% 10px; }
-  dialog.menu-dialog .menu-foot > a:last-child { color: #fffdf4b8; }
+  dialog.menu-dialog .menu-sound-drawer { padding-inline: var(--menu-left) var(--menu-right); }
+  dialog.menu-dialog .menu-foot {
+    grid-template-columns: minmax(0, 1fr) auto; gap: 0 15px;
+    padding: 6px var(--menu-right) calc(10px + env(safe-area-inset-bottom)) var(--menu-left);
+  }
+  dialog.menu-dialog .menu-foot > span,
+  dialog.menu-dialog .menu-foot > a:last-child { grid-column: 1 / -1; }
+  dialog.menu-dialog .menu-foot > a { min-height: 44px; }
+  dialog.menu-dialog .menu-foot > a:last-child { min-height: 44px; color: #fffdf4b8; }
 }
 @media (max-width: 370px) { dialog.menu-dialog .menu-name { font-size: min(14.6vw, 8.2svh); } }
 @media (prefers-contrast: more) { dialog.menu-dialog .menu-pages { mix-blend-mode: normal; } }
