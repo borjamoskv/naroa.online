@@ -1461,12 +1461,14 @@
   });
 })();
 
-/* Naroa — conexión con la web: el botón SONIDO enciende y apaga la pieza del mes. Sin tarjeta. */
+/* Naroa — control de reproducción de la pieza del mes. */
 (() => {
   'use strict';
   const score = window.NAROA_SCORE || null;
   const button = document.querySelector('[data-sound]');
   if (!button) return;
+  const label = button.querySelector('[data-sound-action]');
+  const playAction = button.getAttribute('aria-label');
   const status = document.querySelector('[data-sound-status]');
   const RESUME_KEY = 'naroa-score-on';
   const PREFERENCE_KEY = 'naroa-score-preference';
@@ -1478,7 +1480,7 @@
   const month = () => (score ? score.month : new Date().getMonth());
   const title = () => (score ? score.title : TITLES[month()]);
   const monthName = () => MONTHS[month()];
-  let busy = false, quiet = false, wanted = false;
+  let busy = false, quiet = false, wanted = false, hasPlayed = false;
   let resume = null;
   let energy = 0, calm = 0, heading = 1, feltAt = 0, seenAt = 0, seenDistance = 0;
   // Para escuchar otra pieza sin esperar al mes: `?mes=1` … `?mes=12`. No hay selector en la web.
@@ -1511,7 +1513,11 @@
   }
   function paint() {
     const on = !!score && score.playing;
-    button.setAttribute('aria-pressed', String(on));
+    const action = on ? 'Pausar música' : hasPlayed ? 'Reanudar música' : playAction;
+    if (button.getAttribute('aria-label') !== action) {
+      button.setAttribute('aria-label', action);
+      if (label) label.textContent = action;
+    }
     button.setAttribute('aria-busy', String(busy));
     button.disabled = busy;
     button.dataset.state = busy ? 'loading' : on ? 'playing' : 'off';
@@ -1525,6 +1531,7 @@
     try { ok = await score.start(); } catch {}
     // Una entrada en silencio durante resume() tiene prioridad sobre el inicio pendiente.
     if (!wanted && ok) score.stop();
+    if (wanted && ok) hasPlayed = true;
     busy = false;
     say(!wanted || ok ? '' : 'El navegador no ha permitido iniciar el sonido. Vuelve a intentarlo.');
     remember(wanted && ok);

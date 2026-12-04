@@ -752,6 +752,7 @@
   "Principal": "Main",
   "Sonido: escuchar la banda sonora": "Sound: listen to the soundtrack",
   "Banda sonora del mes": "Soundtrack of the month",
+  "Reproducir música": "Play music",
   "Naroa Gutiérrez Gil con chistera y monóculo en el umbral del estudio, en una fotografía de 2015; el guiño que hace está hecho con IA": "Naroa Gutiérrez Gil in top hat and monocle on the threshold of the studio, in a 2015 photograph; her wink was made with AI",
   "El guiño de este retrato está hecho con IA a partir de una fotografía de 2015.": "The wink in this portrait was made with AI from a 2015 photograph.",
   "Guiño de bienvenida de Naroa Gutiérrez Gil": "A welcoming wink from Naroa Gutiérrez Gil",
@@ -1855,6 +1856,8 @@
   "Entrar en silencio": "Enter in silence"
  },
  "js": {
+  "Pausar música": "Pause music",
+  "Reanudar música": "Resume music",
   "Pausar efectos": "Pause effects",
   "Activar efectos": "Turn on effects",
   "Mostrar las obras sin movimiento": "Show the works without motion",

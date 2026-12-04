@@ -791,7 +791,7 @@ async function eyeMatch(ui, base, points) {
   await music.flush();
   assert.equal(audio.contexts.length, 0, 'No audio context is created before a visitor gesture');
   assert.equal(audio.requests.length, 0, 'No sound files are downloaded before opt-in');
-  assert.equal(music.find('[data-sound]').getAttribute('aria-pressed'), 'false');
+  assert.equal(music.find('[data-sound]').getAttribute('aria-label'), 'Reproducir música');
   assert.equal(music.find('[data-sound-status]').hidden, true, 'No sound card or notice is shown at rest');
   music.click('[data-sound]');
   assert.equal(music.find('[data-sound]').disabled, true, 'Starting cannot create duplicate sound engines');
@@ -800,7 +800,7 @@ async function eyeMatch(ui, base, points) {
   assert.equal(audio.contexts.length, 1); assert.equal(ctx.state, 'running');
   assert.equal(audio.requests.length, 0, 'The soundtrack is synthesised: it never downloads audio');
   assert.equal(music.find('[data-sound]').disabled, false);
-  assert.equal(music.find('[data-sound]').getAttribute('aria-pressed'), 'true');
+  assert.equal(music.find('[data-sound]').getAttribute('aria-label'), 'Pausar música');
   assert.equal(music.find('[data-sound]').dataset.state, 'playing');
   assert.equal(music.find('[data-sound-status]').hidden, true, 'Playing shows no visual card');
   assert.equal(music.find('[data-sound-card]'), null, 'The analog sound card is gone');
@@ -822,21 +822,45 @@ async function eyeMatch(ui, base, points) {
   assert.equal(score.playing, true, 'Scrolling does not interrupt the soundtrack');
   music.document.hidden = true; music.document.dispatchEvent(new music.w.Event('visibilitychange')); await music.flush();
   assert.equal(score.playing, false, 'Hiding the tab fades the music out');
-  assert.equal(music.find('[data-sound]').getAttribute('aria-pressed'), 'false');
+  assert.equal(music.find('[data-sound]').getAttribute('aria-label'), 'Reanudar música');
   music.document.hidden = false; music.document.dispatchEvent(new music.w.Event('visibilitychange')); await music.flush();
   assert.equal(score.playing, true, 'Returning to the tab brings the music back');
+  assert.ok(score.seek('B'), 'The pause check starts after the introduction');
+  const pausedBar = score.state.bar;
   music.click('[data-sound]'); await music.flush();
   assert.equal(score.playing, false); assert.equal(music.find('[data-sound]').dataset.state, 'off');
-  assert.equal(music.find('[data-sound]').getAttribute('aria-pressed'), 'false');
+  assert.equal(music.find('[data-sound]').getAttribute('aria-label'), 'Reanudar música');
   audio.advance(6000); await music.flush();
   assert.equal(ctx.state, 'suspended', 'The engine suspends after the fade-out');
+  assert.equal(score.state.bar, pausedBar, 'Pausing stops the musical cursor');
+  assert.equal(music.w.localStorage.getItem('naroa-score-preference'), 'off');
   music.document.hidden = true; music.document.dispatchEvent(new music.w.Event('visibilitychange'));
   music.document.hidden = false; music.document.dispatchEvent(new music.w.Event('visibilitychange')); await music.flush();
   assert.equal(score.playing, false, 'A visitor who stopped the music is not surprised by it later');
   music.click('[data-sound]'); await music.flush();
   assert.equal(audio.contexts.length, 1, 'Reactivation reuses the same engine');
   assert.equal(score.playing, true);
+  assert.equal(score.state.bar, pausedBar, 'Resuming continues the same piece at the paused bar');
+  assert.equal(music.find('[data-sound]').getAttribute('aria-label'), 'Pausar música');
   music.click('[data-sound]'); audio.advance(6000); music.dom.window.close();
+  for (const [route, actions] of [
+    ['/en/sobre-mi/', ['Play music', 'Pause music', 'Resume music']],
+    ['/eu/sobre-mi/', ['Musika erreproduzitu', 'Musika pausatu', 'Musika berriz entzun']],
+  ]) {
+    const localizedAudio = audioBoundary();
+    const localizedMusic = create(route, true, { width: 390, height: 844 }, localizedAudio);
+    const control = localizedMusic.find('[data-sound]');
+    for (const action of actions) {
+      assert.equal(control.getAttribute('aria-label'), action, route);
+      assert.equal(control.querySelector('[data-sound-action]').textContent, action, route);
+      if (action !== actions[2]) {
+        localizedMusic.click('[data-sound]');
+        await localizedMusic.flush();
+      }
+    }
+    localizedAudio.advance(6000);
+    localizedMusic.dom.window.close();
+  }
   const galleryAudio = audioBoundary();
   const reactiveGallery = create('/obra/rockagipsy/', false, { width: 1024, height: 768 }, galleryAudio); await reactiveGallery.flush();
   reactiveGallery.click('[data-sound]'); await reactiveGallery.flush();
@@ -1003,12 +1027,12 @@ async function eyeMatch(ui, base, points) {
   const denied = audioBoundary(); denied.denied = true;
   const deniedMusic = create('/', true, { width: 1024, height: 768 }, denied); await deniedMusic.flush();
   deniedMusic.click('[data-sound]'); await deniedMusic.flush();
-  assert.equal(deniedMusic.find('[data-sound]').getAttribute('aria-pressed'), 'false');
+  assert.equal(deniedMusic.find('[data-sound]').getAttribute('aria-label'), 'Reproducir música');
   assert.equal(deniedMusic.find('[data-sound]').disabled, false);
   assert.equal(deniedMusic.find('[data-sound-status]').hidden, false, 'Blocked playback explains itself in plain text');
   assert.equal(denied.requests.length, 0, 'Blocked playback does not start downloading audio');
   denied.denied = false; deniedMusic.click('[data-sound]'); await deniedMusic.flush();
-  assert.equal(deniedMusic.find('[data-sound]').getAttribute('aria-pressed'), 'true', 'Blocked playback can be retried, including with reduced motion');
+  assert.equal(deniedMusic.find('[data-sound]').getAttribute('aria-label'), 'Pausar música', 'Blocked playback can be retried, including with reduced motion');
   assert.equal(deniedMusic.find('[data-sound-status]').hidden, true);
   deniedMusic.click('[data-sound]'); denied.advance(6000); deniedMusic.dom.window.close();
 
