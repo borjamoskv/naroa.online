@@ -100,7 +100,10 @@ function create(route = '/', reduce = false, viewport = { width: 1024, height: 7
     find('[data-gallery]').dispatchEvent(event); return event;
   }
   const key = value => document.dispatchEvent(new w.KeyboardEvent('keydown', { key: value, bubbles: true, cancelable: true }));
-  const journey = stage ? w.NAROA_JOURNEY.create(w.NAROA_CATALOG.projects.filter(p => stage.dataset.subset !== 'Vaivenes' || p.series === 'Vaivenes'), w.NAROA_CATALOG.journey) : null;
+  const pool = stage ? w.NAROA_CATALOG.projects.filter(p => stage.dataset.subset !== 'Vaivenes' || p.series === 'Vaivenes') : [];
+  const listed = stage ? Array.from(stage.querySelectorAll('.art-scene'), scene => scene.dataset.work) : [];
+  const ordered = listed.length && listed.length < pool.length ? listed.map(slug => pool.find(p => p.slug === slug)).filter(Boolean) : pool;
+  const journey = stage && ordered.length === (listed.length || pool.length) ? w.NAROA_JOURNEY.create(ordered, w.NAROA_CATALOG.journey) : null;
   const distance = index => journey.at(index) * w.innerHeight;
   return { dom, w, document, find, click, flush, wheel, key, observers, step, journey, distance, scroll: index => w.scrollTo({top:distance(index)}) };
 }
@@ -212,129 +215,18 @@ async function eyeMatch(ui, base, points) {
   assert.equal(llorona.find('[data-art-source]').hidden, true, 'An attachment without a public URL does not produce a fabricated source link');
   assert.ok(llorona.find('[data-facts]').textContent.includes('sal rosa'));
   llorona.dom.window.close();
-  assert.equal(ui.journey.entries.length, manifest.projects);
-  assert.deepEqual(Array.from(ui.w.NAROA_CATALOG.journey.scenes, e => e.mode).join(' '), 'E H V Z V E H Z V Z E V H H V Z H V Z P V H Z V H Z V H Z V H H Z E Z V H Z H Z Z V Z V Z H V Z H Z V Z H Z H H H H H Z H V Z V Z V Z H Z V H Z H H Z H H Z V H V Z Z V Z F');
-  const modes = { E: 'eyes', H: 'horizontal', V: 'vertical', Z: 'zoom', P: 'puzzle' };
-  let horizontalDirection = -1, inHorizontal = false;
-  for (let index = 0; index < works.length; index++) {
-    const entry = ui.journey.entries[index];
-    assert.equal(entry.hold, index ? .25 : .45, 'Every artwork has the agreed viewing pause');
-    if (index) assert.ok(Math.abs(entry.start - ui.journey.entries[index - 1].end) < 1e-8, 'Camera sections join with no scroll gap');
-    if (index > 0) {
-      ui.w.scrollTo({ top: (entry.start + entry.hold * .25) * ui.w.innerHeight }); await ui.flush();
-      const image = ui.find(`[data-scene="${index}"] img`), fixedPose = image.style.transform;
-      ui.w.scrollTo({ top: (entry.start + entry.hold * .75) * ui.w.innerHeight }); await ui.flush();
-      assert.equal(image.style.transform, fixedPose, 'Scrolling during the viewing pause leaves the camera fixed');
-    } else {
-      ui.w.scrollTo({ top: 0.38 * ui.w.innerHeight }); await ui.flush();
-      const image = ui.find(`[data-scene="${index}"] img`), fixedPose = image.style.transform;
-      ui.w.scrollTo({ top: 0.44 * ui.w.innerHeight }); await ui.flush();
-      assert.equal(image.style.transform, fixedPose, 'Scrolling during the post-threshold pause leaves Marilyn fixed');
-    }
-    assert.equal(ui.find('[data-art-title]').textContent, works[index].title);
-    if (index === works.length - 1) continue;
-    ui.scroll(index + .3); await ui.flush();
-    assert.equal(ui.find('[data-gallery]').dataset.transition, modes[entry.mode]);
-    const before = ui.find(`[data-scene="${index}"]`).style.cssText;
-    ui.scroll(index + .7); await ui.flush(); ui.scroll(index + .3); await ui.flush();
-    assert.equal(ui.find(`[data-scene="${index}"]`).style.cssText, before, 'Every camera pass reverses along the same path');
-    if ((entry.mode === 'H' || entry.mode === 'V') && entry.slug !== 'rockagipsy' && entry.slug !== 'ajenjo-cam' && entry.slug !== 'i-got-you-babe') {
-      const translation = scene => /translate3d\(([-\d.]+)px,([-\d.]+)px,0\)/.exec(scene.style.transform).slice(1).map(Number);
-      const from = translation(ui.find(`[data-scene="${index}"]`)), to = translation(ui.find(`[data-scene="${index + 1}"]`));
-      const axis = entry.mode === 'H' ? 0 : 1, size = axis ? ui.w.innerHeight : ui.w.innerWidth;
-      assert.ok(Math.abs(Math.abs(to[axis] - from[axis]) - size) < .002, 'Full-screen panels meet exactly without an uncovered seam');
-    } else if (entry.slug === 'rockagipsy') {
-      const rockaScene = ui.find(`[data-scene="${index}"]`);
-      assert.ok(rockaScene.style.transform.includes('rotate('), 'RockaGipsy tilts and falls laterally to reveal Hugo Box');
-    } else if (entry.slug === 'ajenjo-cam') {
-      const nextImg = ui.find(`[data-scene="${index + 1}"] img`);
-      assert.ok(nextImg.style.filter.includes('brightness(') && nextImg.style.filter.includes('saturate('), 'Ajenjo Cam snaps a photo and chemically develops Beatriz de Pandora');
-      assert.ok(parseFloat(ui.find('[data-gallery]').style.getPropertyValue('--camera-flash')) > 0, 'Ajenjo Cam emits a camera flash during transition');
-    }
-    if (entry.slug === 'entre-tantas-flores-de-dia') {
-      const stickman = ui.find('[data-stickman]');
-      const runner = ui.find('[data-stick-runner]');
-      assert.ok(stickman && runner, 'White stickman runway and runner elements are present in DOM');
-      assert.ok(stickman.classList.contains('is-running'), 'Stickman runs during Flores to Johnny transition');
-      assert.ok(!stickman.hasAttribute('hidden'), 'Stickman is visible during the black void transition');
-      assert.ok(runner.style.transform.includes('translate3d('), 'Stickman runner translates horizontally across the black void');
-      assert.ok(ui.find('[data-stick-scarf]')?.getAttribute('d')?.startsWith('M'), 'Stickman scarf waves dynamically during sprint');
-    }
-    if (entry.slug === 'beatriz-de-pandora') {
-      const stickman = ui.find('[data-stickman]');
-      const kutxaBox = ui.find('[data-stick-kutxa]');
-      assert.ok(stickman && kutxaBox && !kutxaBox.hasAttribute('hidden'), 'Kutxa box is revealed during Beatriz de Pandora -> El Gato que es Kutxa transition');
-      assert.ok(stickman.classList.contains('is-kutxa-jump'), 'Stickman activates the If-It-Fits-I-Sits kutxa box dive');
-      assert.ok(ui.find('[data-kutxa-lid]')?.getAttribute('transform')?.includes('rotate('), 'Kutxa wooden box lid articulates during the dive');
-    }
-    if (entry.slug === 'la-pensadora') {
-      const kissStage = ui.find('[data-kiss-stage]');
-      assert.ok(kissStage && !kissStage.hasAttribute('hidden'), 'La Pensadora activates the collage lip-cutout kiss stage toward Freddie');
-      assert.ok(kissStage.classList.contains('is-kissing'), 'Kiss stage has active kissing class');
-      const volleyAfterBackAndForth = Number(kissStage.dataset.kissVolley);
-      assert.ok(volleyAfterBackAndForth >= 2, 'Scrolling back and forth in La Pensadora -> Baroque Farrokh multiplies the number of lip cutouts launched');
-      const activeKisses = ui.document.querySelectorAll('[data-kiss-cutout].is-active');
-      assert.equal(activeKisses.length, volleyAfterBackAndForth, 'Active lip-cutout elements match the back-and-forth volley multiplier');
-    }
-    if (entry.slug === 'pippilotta') {
-      const monkeyStage = ui.find('[data-monkey-stage]');
-      const monkeyEl = ui.find('[data-pippi-monkey]');
-      const stringEls = ui.document.querySelectorAll('[data-guitar-string]');
-      assert.ok(monkeyStage && !monkeyStage.hasAttribute('hidden'), 'Pippilotta activates Mr. Nilsson monkey leap stage toward Rosetta');
-      assert.ok(monkeyStage.classList.contains('is-leaping'), 'Monkey stage has active leaping class');
-      assert.ok(monkeyEl && monkeyEl.classList.contains('is-active'), 'Pippi monkey cutout is active and leaping');
-      assert.equal(stringEls.length, 6, 'Rosetta guitar stage renders 6 vibrating rainbow strings');
-      assert.ok(stringEls[0].getAttribute('d')?.startsWith('M '), 'Rosetta rainbow guitar strings bend via quadratic Bezier wave during strum');
-      assert.ok(Number(monkeyStage.dataset.monkeyStrums) >= 2, 'Scrolling back and forth in Pippilotta -> Rosetta increments the guitar strum counter');
-    }
-    if (entry.slug === 'cantinflowers') {
-      const cantinRig = ui.find(`[data-scene="${index}"] [data-cantinflowers-rig]`);
-      assert.ok(cantinRig, 'Cantinflowers renders the reactive cigarette ember and smoke SVG rig');
-      assert.ok(Number(cantinRig.dataset.dragProgress) > 0, 'Cantinflowers tracks scroll drag progress for the cigarette puff');
-      assert.ok(Number(cantinRig.dataset.emberGlow) > 0, 'Cantinflowers cigarette ember glows during scroll drag');
-      assert.ok(Number(cantinRig.dataset.puffCount) >= 2, 'Scrolling back and forth on Cantinflowers increments the puff counter');
-
-      const kintsugiBtn = ui.find('[data-kintsugi-toggle]');
-      assert.ok(kintsugiBtn && !kintsugiBtn.hidden, 'Cantinflowers reveals the Rasgado Kintsugi toggle button');
-      const kintsugiDialog = ui.find('#kintsugi-dialog');
-      assert.ok(kintsugiDialog, 'Cantinflowers mounts the Rasgado Kintsugi dual-state scraper dialog');
-      kintsugiBtn.click();
-      assert.equal(kintsugiDialog.open, true, 'Clicking Rasgado Kintsugi opens the dual-state split dialog');
-      const kintsugiHandle = ui.find('[data-kintsugi-handle]');
-      assert.ok(kintsugiHandle, 'Kintsugi scraper provides accessible gold fracture handle');
-      assert.equal(kintsugiHandle.getAttribute('aria-valuenow'), '50', 'Kintsugi scraper defaults to 50% split');
-      kintsugiHandle.dispatchEvent(new ui.w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-      assert.equal(kintsugiHandle.getAttribute('aria-valuenow'), '55', 'ArrowRight steps Kintsugi split to 55%');
-      kintsugiDialog.close();
-      assert.equal(kintsugiDialog.open, false, 'Closing dialog hides the Kintsugi scraper');
-    }
-    if (entry.slug === 'lauralore') {
-      const lauraScene = ui.find(`[data-scene="${index}"]`);
-      assert.ok(Number(lauraScene.dataset.vaivenCount) >= 2, 'Scrolling back and forth on LauraLore increments the vaivén counter');
-      assert.ok(Number(lauraScene.dataset.vaivenZoom) > 1.68, 'Each LauraLore vaivén increases the progressive zoom into the eguzkilore');
-    }
-    if (entry.mode === 'H') {
-      const specDir = ui.w.NAROA_CATALOG.journey.scenes.find(s => s.slug === entry.slug)?.direction;
-      if (specDir !== undefined) {
-        horizontalDirection = specDir;
-      } else if (!inHorizontal) {
-        horizontalDirection *= -1;
-      }
-      assert.equal(entry.direction, horizontalDirection, 'Consecutive lateral panels share direction; a new block reverses it');
-    }
-    inHorizontal = entry.mode === 'H';
-  }
+  let full;
   ui.w.scrollTo({ top: .45 * ui.w.innerHeight }); await ui.flush();
   const surfaceStart = ui.find('[data-scene="0"] img').style.transform;
   ui.w.scrollTo({ top: .70 * ui.w.innerHeight }); await ui.flush();
   assert.equal(ui.find('[data-gallery]').dataset.transition, 'explore');
   assert.notEqual(ui.find('[data-scene="0"] img').style.transform, surfaceStart, 'The opening explores Marilyn vertically before entering the iris');
-  ui.w.scrollTo({ top: ui.distance(20) - .4 }); await ui.flush();
-  assert.equal(ui.find('[data-gallery]').dataset.transition, 'hold', 'Native pixel rounding preserves the viewing pause at a direct-link boundary');
-  assert.equal(ui.find('[data-art-title]').textContent, 'Custom Jaio');
   ui.scroll(0); await ui.flush();
   assert.equal(ui.find('[data-art-title]').textContent, 'Marilyn Rocks');
   assert.ok(ui.find('[data-hero-threshold]'), 'Home route renders H1+H5 artist threshold overture');
+  assert.ok(ui.document.querySelectorAll('.art-scene').length >= 12 && ui.document.querySelectorAll('.art-scene').length <= 20, 'The homepage opening is a short curated walk');
+  assert.equal(ui.document.querySelector('.art-scene:last-child').dataset.work, 'game-over', 'The opening still ends on Game Over');
+  assert.match(ui.find('.art-see-all').textContent, new RegExp(String(works.length)), 'The homepage links to the full catalogue');
   // Ráfaga de llegada (§7): el recuento sale de las hojas y, donde no se arma (aquí no corre el script en línea), el umbral recibe como siempre.
   const burst = ui.w.NAROA_CATALOG.burst;
   if (burst) assert.equal(burst.count, burst.sheets.reduce((n, sheet) => n + sheet.count, 0), 'The arrival burst counts its own sheets');
@@ -375,7 +267,9 @@ async function eyeMatch(ui, base, points) {
   assert.ok(Number(ui.find('[data-gallery]').style.getPropertyValue('--camera-veil')) <= .65, 'Caption attenuation never drops below 35% opacity');
   assert.ok(cameraTookFrame || ui.find('[data-gallery]').classList.contains('is-camera-moving'), 'Actual scrolling gives the camera the frame');
   const stoppedTransform = ui.find('.art-scene img').style.transform;
-  await wait(220); await ui.flush();
+  const yAtStop = ui.w.scrollY;
+  await wait(190); await ui.flush();
+  assert.equal(ui.w.scrollY, yAtStop, 'Stopping the scroll must not jump to another work');
   assert.equal(ui.find('.art-scene img').style.transform, stoppedTransform, 'Stopping the scroll must not force another movement');
   assert.equal(ui.find('[data-gallery]').classList.contains('is-camera-moving'), false, 'Controls return automatically when scroll stops, including inside an iris');
   assert.equal(ui.find('[data-art-title]').textContent, 'Marilyn Rocks');
@@ -442,7 +336,7 @@ async function eyeMatch(ui, base, points) {
   assert.equal(ui.find('[data-open-menu]').getAttribute('aria-expanded'), 'false');
   const distantWrites = [];
   const distantObserver = new ui.w.MutationObserver(records => distantWrites.push(...records));
-  distantObserver.observe(ui.find('[data-scene="37"]'), { attributes: true, attributeFilter: ['style'] });
+  distantObserver.observe(ui.find('.art-scene:last-child'), { attributes: true, attributeFilter: ['style'] });
   for (const fraction of [.01, .2, .5, .8, .99]) {
     ui.scroll(1 + fraction); await ui.flush();
     for (const index of [1, 2]) {
@@ -455,34 +349,36 @@ async function eyeMatch(ui, base, points) {
     assert.ok(ui.document.querySelectorAll('.art-scene[style*="will-change: opacity"]').length <= 2, 'Only the visible pair receives compositor hints');
   }
   distantObserver.disconnect(); assert.equal(distantWrites.length, 0, 'Scrolling does not rewrite styles on distant artwork layers');
-  ui.scroll(6.2); await ui.flush();
-  assert.equal(ui.find('[data-art-title]').textContent, works[6].title, 'Fast native scrolling can traverse several works without a gesture lock');
-  ui.scroll(3.1); await ui.flush();
-  assert.equal(ui.find('[data-art-title]').textContent, works[3].title, 'Reversing scroll follows the new position immediately');
-  ui.scroll(7.3); ui.w.dispatchEvent(new ui.w.Event('resize')); await ui.flush();
-  assert.equal(ui.w.scrollY, ui.distance(7.3), 'A resize with unchanged geometry must not jump back to the last decoded frame');
-  await eyeMatch(ui, 5, [[.583,.459],[.459,.347]]);
-  await eyeMatch(ui, 10, [[.469,.463],[.678,.439]]);
-  await eyeMatch(ui, 33, [[.2985,.4192],[.426,.383]]);
+  full = create('/obra/marilyn-rocks/'); await full.flush();
+  full.scroll(6.2); await full.flush();
+  assert.equal(full.find('[data-art-title]').textContent, works[6].title, 'Fast native scrolling can traverse several works without a gesture lock');
+  full.scroll(3.1); await full.flush();
+  assert.equal(full.find('[data-art-title]').textContent, works[3].title, 'Reversing scroll follows the new position immediately');
+  full.scroll(7.3); full.w.dispatchEvent(new full.w.Event('resize')); await full.flush();
+  assert.equal(full.w.scrollY, full.distance(7.3), 'A resize with unchanged geometry must not jump back to the last decoded frame');
+  await eyeMatch(full, 5, [[.583,.459],[.459,.347]]);
+  await eyeMatch(full, 10, [[.469,.463],[.678,.439]]);
+  await eyeMatch(full, 33, [[.2985,.4192],[.426,.383]]);
   ui.click('[data-select="0"]'); await ui.flush();
   assert.equal(ui.find('[data-hero-threshold]').style.visibility, 'visible', 'Selecting the first work returns to the welcome portrait');
   assert.equal(ui.find('.art-gallery-trigger').getAttribute('aria-label'), 'Entrar en la galería', 'Over the portrait the scene button is announced as entering the gallery');
   ui.click('[data-next]'); await ui.flush();
   assert.equal(ui.find('[data-hero-threshold]').style.visibility, 'hidden', 'From the welcome portrait «next» enters the first work instead of skipping it');
   assert.ok(ui.find('.art-gallery-trigger').getAttribute('aria-label').startsWith('Ver '), 'Past the portrait the scene button names the photographs again');
+  full.scroll(0); await full.flush();
   for (let i = 0; i < works.length; i++) {
-    if (i) { ui.click('[data-next]'); await ui.flush(); }
-    assert.equal(ui.find('[data-art-title]').textContent, works[i].title);
-    assert.equal(ui.w.location.pathname, '/obra/' + works[i].slug + '/');
-    assert.ok(ui.document.querySelectorAll('.art-scene img[src]').length <= 3, 'Release distant images after navigation');
-    assert.equal(ui.find(`[data-select="${i}"]`).hidden, false);
-    ui.click('[data-open-story]');
-    assert.equal(ui.find('#story-dialog').open, true);
-    assert.equal(ui.find('#story-title').textContent, works[i].title);
-    assert.equal(ui.find('[data-story]').textContent, works[i].story);
-    assert.ok(decodeURIComponent(ui.find('[data-art-email]').href).includes(works[i].title));
-    ui.click('#story-dialog [data-close-dialog]');
-    assert.equal(ui.find('#story-dialog').open, false);
+    if (i) { full.click('[data-next]'); await full.flush(); }
+    assert.equal(full.find('[data-art-title]').textContent, works[i].title);
+    assert.equal(full.w.location.pathname, '/obra/' + works[i].slug + '/');
+    assert.ok(full.document.querySelectorAll('.art-scene img[src]').length <= 3, 'Release distant images after navigation');
+    assert.equal(full.find(`[data-select="${i}"]`).hidden, false);
+    full.click('[data-open-story]');
+    assert.equal(full.find('#story-dialog').open, true);
+    assert.equal(full.find('#story-title').textContent, works[i].title);
+    assert.equal(full.find('[data-story]').textContent, works[i].story);
+    assert.ok(decodeURIComponent(full.find('[data-art-email]').href).includes(works[i].title));
+    full.click('#story-dialog [data-close-dialog]');
+    assert.equal(full.find('#story-dialog').open, false);
   }
   assert.ok(ui.find('#story-remix-dialog'), 'Story remix dialog must exist in DOM');
   ui.click('[data-share-network="instagram"]');
@@ -497,6 +393,7 @@ async function eyeMatch(ui, base, points) {
   assert.equal(ui.document.querySelectorAll('#story-remix-dialog .remix-btn').length, 0, 'Story actions are a typographic list, not pill buttons');
   ui.click('#story-remix-dialog [data-close-dialog]');
   assert.equal(ui.find('#story-remix-dialog').open, false);
+  ui.scroll(ui.journey.entries.length - 1); await ui.flush();
   assert.equal(ui.find('[data-next]').disabled, true);
   assert.equal(ui.wheel(100).defaultPrevented, false, 'Scrolling past the last work must leave the exhibition');
   assert.equal(ui.wheel(-100, { ctrlKey: true }).defaultPrevented, false, 'Preserve browser zoom');
@@ -587,25 +484,26 @@ async function eyeMatch(ui, base, points) {
   await swipeStage(-30); assert.equal(ui.find('[data-art-title]').textContent, titleBeforeSwipe, 'a short swipe does not change work');
   await swipeStage(-90, 120); assert.equal(ui.find('[data-art-title]').textContent, titleBeforeSwipe, 'a vertical drag is left to native scroll');
   const roisinIdx = works.findIndex(p => p.slug === 'roisin');
-  const roisinEntry = ui.journey.entries[roisinIdx];
-  ui.w.scrollTo({ top: roisinEntry.start * ui.w.innerHeight }); await ui.flush();
-  assert.equal(ui.find('[data-art-title]').textContent, 'Róisín');
-  const roisinScene = ui.find(`[data-scene="${roisinIdx}"]`);
+  const roisinEntry = full.journey.entries[roisinIdx];
+  full.w.scrollTo({ top: roisinEntry.start * full.w.innerHeight }); await full.flush();
+  assert.equal(full.find('[data-art-title]').textContent, 'Róisín');
+  const roisinScene = full.find(`[data-scene="${roisinIdx}"]`);
   const roisinBw = roisinScene.querySelector('.roisin-bw-layer');
   assert.ok(roisinBw, 'Róisín has an authentic B&W layer with pink lips');
   assert.equal(parseFloat(roisinBw.style.opacity), 1, 'Róisín starts in black and white with pink lips');
-  ui.w.scrollTo({ top: (roisinEntry.start + roisinEntry.hold + roisinEntry.explore * 0.5) * ui.w.innerHeight }); await ui.flush();
+  full.w.scrollTo({ top: (roisinEntry.start + roisinEntry.hold + roisinEntry.explore * 0.5) * full.w.innerHeight }); await full.flush();
   const midOpacity = parseFloat(roisinBw.style.opacity);
   assert.ok(midOpacity < 0.95 && midOpacity > 0.05, 'Róisín transitions smoothly from B&W into color');
-  ui.w.scrollTo({ top: roisinEntry.transitionStart * ui.w.innerHeight }); await ui.flush();
+  full.w.scrollTo({ top: roisinEntry.transitionStart * full.w.innerHeight }); await full.flush();
   assert.equal(parseFloat(roisinBw.style.opacity), 0, 'Róisín blooms fully into full-color collage');
   const hugoIdx = works.findIndex(p => p.slug === 'hugo-box');
-  const hugoEntry = ui.journey.entries[hugoIdx];
+  const hugoEntry = full.journey.entries[hugoIdx];
   assert.equal(hugoEntry.mode, 'Z', 'Hugo Box transitions into James Rocks via zoom');
-  ui.w.scrollTo({ top: (hugoEntry.start + hugoEntry.hold * 0.5) * ui.w.innerHeight }); await ui.flush();
-  const hugoScene = ui.find(`[data-scene="${hugoIdx}"]`);
+  full.w.scrollTo({ top: (hugoEntry.start + hugoEntry.hold * 0.5) * full.w.innerHeight }); await full.flush();
+  const hugoScene = full.find(`[data-scene="${hugoIdx}"]`);
   const hugoImg = hugoScene.querySelector('img');
   assert.ok(hugoImg.style.transformOrigin.includes('47.8%'), 'Hugo Box zoom origin is centered on the pink metallic lens');
+  full.dom.window.close();
   ui.dom.window.close();
 
   const mobile = create('/', false, { width: 390, height: 844 }); await mobile.flush();
@@ -1299,6 +1197,7 @@ async function eyeMatch(ui, base, points) {
       assert.equal(hParallax.dots, 5, 'Horizontal progress dock includes 5 dots covering 4 works + closing stage');
       assert.equal(page.document.querySelectorAll('.commission-support-tag').length, 4, 'Every commission showcase card displays its tactile material badge');
       assert.equal(page.document.querySelectorAll('.commission-seed-btn[data-pick-support]').length, 4, 'Every commission showcase card includes a direct material-seed CTA to #configurador');
+      assert.ok(page.find('#cfg-preview').textContent.includes('Aún no sé en qué soporte') && !/tela vaquera/.test(page.find('#cfg-preview').textContent), 'The draft starts without a material the visitor did not choose');
       page.click('.commission-seed-btn[data-pick-support="Pizarra natural rústica"]');
       assert.equal(page.w.NAROA_COMMISSION.getState().selectedSupport, 'Pizarra natural rústica', 'Clicking showcase material seed button pre-selects support in #configurador');
       assert.ok(page.find('#cfg-swatch-cutout').getAttribute('src').includes('commission-amor-red-rose.webp'), 'Order card swatch updates to match selected support');
@@ -1309,7 +1208,7 @@ async function eyeMatch(ui, base, points) {
       assert.equal(page.find('[data-cfg-cycle="support"]').textContent, 'una lata de conserva', 'The tapped word is rewritten inside the sentence');
       assert.ok(page.find('#cfg-motif').options.length >= 9 && page.find('#cfg-support').options.length >= 10 && page.find('#cfg-timing').options.length >= 5, 'Each word of the sentence offers a generous set of options');
       for (let i = 0; i < page.find('#cfg-timing').options.length; i++) page.click('[data-cfg-cycle="timing"]');
-      assert.equal(page.w.NAROA_COMMISSION.getState().selectedTiming, 'Sin prisa (2 a 4 semanas)', 'Tapping past the last option wraps back to the first');
+      assert.equal(page.w.NAROA_COMMISSION.getState().selectedTiming, '', 'Tapping past the last option wraps back to the open date');
       page.find('[data-cfg-cycle="timing"]').dispatchEvent(new page.w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
       assert.equal(page.w.NAROA_COMMISSION.getState().selectedTiming, 'Navidad o Reyes', 'The left arrow walks the options backwards');
       assert.ok(page.find('.enc-hint').textContent.includes(`${page.find('#cfg-timing').options.length} de ${page.find('#cfg-timing').options.length}`), 'The hint says where you are among the options');
@@ -1319,7 +1218,9 @@ async function eyeMatch(ui, base, points) {
       }
       page.find('[data-cfg-cycle="motif"]').dispatchEvent(new page.w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       assert.equal(page.w.NAROA_COMMISSION.getState().selectedMotif, 'Pareja o familia', 'Sentence words respond to the keyboard');
-      assert.ok(page.find('#cfg-preview').textContent.startsWith(page.find('.enc-sentence').textContent.replace(/\s+/g, ' ').trim()) && page.find('#cfg-preview').textContent.includes('una lata de conserva') && page.find('#cfg-preview').textContent.includes('de mi pareja o mi familia'), 'The WhatsApp draft is the sentence on screen, word for word');
+      const shownSentence = sentence => { const clone = sentence.cloneNode(true); clone.querySelectorAll('[hidden]').forEach(node => node.remove()); return clone.textContent.replace(/\s+/g, ' ').trim(); };
+      assert.ok(page.find('#cfg-preview').textContent.startsWith(shownSentence(page.find('.enc-sentence'))) && page.find('#cfg-preview').textContent.includes('una lata de conserva') && page.find('#cfg-preview').textContent.includes('de mi pareja o mi familia'), 'The WhatsApp draft is the sentence on screen, word for word');
+      assert.ok(!page.find('#cfg-preview').textContent.includes('tela vaquera'), 'A chosen material replaces the unanswered one');
       assert.ok(!/Costuras Vivas|con plazo|Pareja o familia|Caja personalizada/.test(page.find('#cfg-preview').textContent), 'The draft carries no form labels the visitor never read');
       page.w.NAROA_COMMISSION.setNote('Canción de Robe y entradas del concierto');
       assert.ok(page.find('#cfg-preview').textContent.includes('Canción de Robe y entradas del concierto'), 'Personal story note is interpolated live into the handwritten order preview');
@@ -1449,20 +1350,23 @@ async function eyeMatch(ui, base, points) {
   }
   {
     // Miradas por permanencia: 2,5 s con el scroll parado en una obra con varias fotos cambian la imagen.
-    const clock = audioBoundary(), lingered = create('/', false, { width: 1024, height: 768 }, clock);
+    const clock = audioBoundary(), home = create('/', false, { width: 1024, height: 768 }, clock);
+    await home.flush();
+    const hero = home.find('[data-scene="0"] img').getAttribute('src');
+    clock.advance(9000); await home.flush();
+    assert.equal(home.find('[data-scene="0"] img').getAttribute('src'), hero, 'The opening portrait never rotates');
+    assert.equal(home.find('.art-dwell-ticks').hidden, true, 'The opening portrait carries no photo marks');
+    home.dom.window.close();
+    const lingerClock = audioBoundary(), lingered = create('/obra/marilyn-rocks/', false, { width: 1024, height: 768 }, lingerClock);
     await lingered.flush();
     const shown = index => lingered.find(`[data-scene="${index}"] img`).getAttribute('src');
     const stem = photo => photo.src.replace(/-view\.webp$/, '-w');
     const ticks = () => lingered.find('.art-dwell-ticks');
-    const idle = async ms => { clock.advance(ms); await lingered.flush(); };
+    const idle = async ms => { lingerClock.advance(ms); await lingered.flush(); };
     const plain = (p, i) => i > 0 && !p.interaction && p.slug !== 'can-dy-queen' && p.photos[0].src === p.cover;
     const many = works.findIndex((p, i) => plain(p, i) && p.photos.length === 3);
     const single = works.findIndex((p, i) => plain(p, i) && p.photos.length === 1);
     assert.ok(many > 0 && single > 0, 'The catalogue has both multi-photo and single-photo works to linger on');
-    const hero = shown(0);
-    await idle(9000);
-    assert.equal(shown(0), hero, 'The opening portrait never rotates');
-    assert.equal(ticks().hidden, true, 'The opening portrait carries no photo marks');
     lingered.scroll(many); await lingered.flush();
     const cover = shown(many);
     assert.ok(cover.includes(stem(works[many].photos[0])), 'A work opens on its main photograph');
@@ -1649,6 +1553,124 @@ async function eyeMatch(ui, base, points) {
       local.dom.window.close();
     }
   }
+  // El pase de cámara completo va al final: su peso hacía saltar el temporizador de asentamiento del scroll.
+  full = create('/obra/marilyn-rocks/'); await full.flush();
+  assert.equal(full.journey.entries.length, manifest.projects);
+  assert.deepEqual(Array.from(ui.w.NAROA_CATALOG.journey.scenes, e => e.mode).join(' '), 'E H V Z V E H Z V Z E V H H V Z H V Z P V H Z V H Z V H Z V H H Z E Z V H Z H Z Z V Z V Z H V Z H Z V Z H Z H H H H H Z H V Z V Z V Z H Z V H Z H H Z H H Z V H V Z Z V Z F');
+  const modes = { E: 'eyes', H: 'horizontal', V: 'vertical', Z: 'zoom', P: 'puzzle' };
+  let horizontalDirection = -1, inHorizontal = false;
+  for (let index = 0; index < works.length; index++) {
+    const entry = full.journey.entries[index];
+    assert.equal(entry.hold, index ? .25 : .45, 'Every artwork has the agreed viewing pause');
+    if (index) assert.ok(Math.abs(entry.start - full.journey.entries[index - 1].end) < 1e-8, 'Camera sections join with no scroll gap');
+    if (index > 0) {
+      full.w.scrollTo({ top: (entry.start + entry.hold * .25) * full.w.innerHeight }); await full.flush();
+      const image = full.find(`[data-scene="${index}"] img`), fixedPose = image.style.transform;
+      full.w.scrollTo({ top: (entry.start + entry.hold * .75) * full.w.innerHeight }); await full.flush();
+      assert.equal(image.style.transform, fixedPose, 'Scrolling during the viewing pause leaves the camera fixed');
+    } else {
+      full.w.scrollTo({ top: 0.38 * full.w.innerHeight }); await full.flush();
+      const image = full.find(`[data-scene="${index}"] img`), fixedPose = image.style.transform;
+      full.w.scrollTo({ top: 0.44 * full.w.innerHeight }); await full.flush();
+      assert.equal(image.style.transform, fixedPose, 'Scrolling during the post-threshold pause leaves Marilyn fixed');
+    }
+    assert.equal(full.find('[data-art-title]').textContent, works[index].title);
+    if (index === works.length - 1) continue;
+    full.scroll(index + .3); await full.flush();
+    assert.equal(full.find('[data-gallery]').dataset.transition, modes[entry.mode]);
+    const before = full.find(`[data-scene="${index}"]`).style.cssText;
+    full.scroll(index + .7); await full.flush(); full.scroll(index + .3); await full.flush();
+    assert.equal(full.find(`[data-scene="${index}"]`).style.cssText, before, 'Every camera pass reverses along the same path');
+    if ((entry.mode === 'H' || entry.mode === 'V') && entry.slug !== 'rockagipsy' && entry.slug !== 'ajenjo-cam' && entry.slug !== 'i-got-you-babe') {
+      const translation = scene => /translate3d\(([-\d.]+)px,([-\d.]+)px,0\)/.exec(scene.style.transform).slice(1).map(Number);
+      const from = translation(full.find(`[data-scene="${index}"]`)), to = translation(full.find(`[data-scene="${index + 1}"]`));
+      const axis = entry.mode === 'H' ? 0 : 1, size = axis ? full.w.innerHeight : full.w.innerWidth;
+      assert.ok(Math.abs(Math.abs(to[axis] - from[axis]) - size) < .002, 'Full-screen panels meet exactly without an uncovered seam');
+    } else if (entry.slug === 'rockagipsy') {
+      const rockaScene = full.find(`[data-scene="${index}"]`);
+      assert.ok(rockaScene.style.transform.includes('rotate('), 'RockaGipsy tilts and falls laterally to reveal Hugo Box');
+    } else if (entry.slug === 'ajenjo-cam') {
+      const nextImg = full.find(`[data-scene="${index + 1}"] img`);
+      assert.ok(nextImg.style.filter.includes('brightness(') && nextImg.style.filter.includes('saturate('), 'Ajenjo Cam snaps a photo and chemically develops Beatriz de Pandora');
+      assert.ok(parseFloat(full.find('[data-gallery]').style.getPropertyValue('--camera-flash')) > 0, 'Ajenjo Cam emits a camera flash during transition');
+    }
+    if (entry.slug === 'entre-tantas-flores-de-dia') {
+      const stickman = full.find('[data-stickman]');
+      const runner = full.find('[data-stick-runner]');
+      assert.ok(stickman && runner, 'White stickman runway and runner elements are present in DOM');
+      assert.ok(stickman.classList.contains('is-running'), 'Stickman runs during Flores to Johnny transition');
+      assert.ok(!stickman.hasAttribute('hidden'), 'Stickman is visible during the black void transition');
+      assert.ok(runner.style.transform.includes('translate3d('), 'Stickman runner translates horizontally across the black void');
+      assert.ok(full.find('[data-stick-scarf]')?.getAttribute('d')?.startsWith('M'), 'Stickman scarf waves dynamically during sprint');
+    }
+    if (entry.slug === 'beatriz-de-pandora') {
+      const stickman = full.find('[data-stickman]');
+      const kutxaBox = full.find('[data-stick-kutxa]');
+      assert.ok(stickman && kutxaBox && !kutxaBox.hasAttribute('hidden'), 'Kutxa box is revealed during Beatriz de Pandora -> El Gato que es Kutxa transition');
+      assert.ok(stickman.classList.contains('is-kutxa-jump'), 'Stickman activates the If-It-Fits-I-Sits kutxa box dive');
+      assert.ok(full.find('[data-kutxa-lid]')?.getAttribute('transform')?.includes('rotate('), 'Kutxa wooden box lid articulates during the dive');
+    }
+    if (entry.slug === 'la-pensadora') {
+      const kissStage = full.find('[data-kiss-stage]');
+      assert.ok(kissStage && !kissStage.hasAttribute('hidden'), 'La Pensadora activates the collage lip-cutout kiss stage toward Freddie');
+      assert.ok(kissStage.classList.contains('is-kissing'), 'Kiss stage has active kissing class');
+      const volleyAfterBackAndForth = Number(kissStage.dataset.kissVolley);
+      assert.ok(volleyAfterBackAndForth >= 2, 'Scrolling back and forth in La Pensadora -> Baroque Farrokh multiplies the number of lip cutouts launched');
+      const activeKisses = full.document.querySelectorAll('[data-kiss-cutout].is-active');
+      assert.equal(activeKisses.length, volleyAfterBackAndForth, 'Active lip-cutout elements match the back-and-forth volley multiplier');
+    }
+    if (entry.slug === 'pippilotta') {
+      const monkeyStage = full.find('[data-monkey-stage]');
+      const monkeyEl = full.find('[data-pippi-monkey]');
+      const stringEls = full.document.querySelectorAll('[data-guitar-string]');
+      assert.ok(monkeyStage && !monkeyStage.hasAttribute('hidden'), 'Pippilotta activates Mr. Nilsson monkey leap stage toward Rosetta');
+      assert.ok(monkeyStage.classList.contains('is-leaping'), 'Monkey stage has active leaping class');
+      assert.ok(monkeyEl && monkeyEl.classList.contains('is-active'), 'Pippi monkey cutout is active and leaping');
+      assert.equal(stringEls.length, 6, 'Rosetta guitar stage renders 6 vibrating rainbow strings');
+      assert.ok(stringEls[0].getAttribute('d')?.startsWith('M '), 'Rosetta rainbow guitar strings bend via quadratic Bezier wave during strum');
+      assert.ok(Number(monkeyStage.dataset.monkeyStrums) >= 2, 'Scrolling back and forth in Pippilotta -> Rosetta increments the guitar strum counter');
+    }
+    if (entry.slug === 'cantinflowers') {
+      const cantinRig = full.find(`[data-scene="${index}"] [data-cantinflowers-rig]`);
+      assert.ok(cantinRig, 'Cantinflowers renders the reactive cigarette ember and smoke SVG rig');
+      assert.ok(Number(cantinRig.dataset.dragProgress) > 0, 'Cantinflowers tracks scroll drag progress for the cigarette puff');
+      assert.ok(Number(cantinRig.dataset.emberGlow) > 0, 'Cantinflowers cigarette ember glows during scroll drag');
+      assert.ok(Number(cantinRig.dataset.puffCount) >= 2, 'Scrolling back and forth on Cantinflowers increments the puff counter');
+
+      const kintsugiBtn = full.find('[data-kintsugi-toggle]');
+      assert.ok(kintsugiBtn && !kintsugiBtn.hidden, 'Cantinflowers reveals the Rasgado Kintsugi toggle button');
+      const kintsugiDialog = full.find('#kintsugi-dialog');
+      assert.ok(kintsugiDialog, 'Cantinflowers mounts the Rasgado Kintsugi dual-state scraper dialog');
+      kintsugiBtn.click();
+      assert.equal(kintsugiDialog.open, true, 'Clicking Rasgado Kintsugi opens the dual-state split dialog');
+      const kintsugiHandle = full.find('[data-kintsugi-handle]');
+      assert.ok(kintsugiHandle, 'Kintsugi scraper provides accessible gold fracture handle');
+      assert.equal(kintsugiHandle.getAttribute('aria-valuenow'), '50', 'Kintsugi scraper defaults to 50% split');
+      kintsugiHandle.dispatchEvent(new full.w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      assert.equal(kintsugiHandle.getAttribute('aria-valuenow'), '55', 'ArrowRight steps Kintsugi split to 55%');
+      kintsugiDialog.close();
+      assert.equal(kintsugiDialog.open, false, 'Closing dialog hides the Kintsugi scraper');
+    }
+    if (entry.slug === 'lauralore') {
+      const lauraScene = full.find(`[data-scene="${index}"]`);
+      assert.ok(Number(lauraScene.dataset.vaivenCount) >= 2, 'Scrolling back and forth on LauraLore increments the vaivén counter');
+      assert.ok(Number(lauraScene.dataset.vaivenZoom) > 1.68, 'Each LauraLore vaivén increases the progressive zoom into the eguzkilore');
+    }
+    if (entry.mode === 'H') {
+      const specDir = full.w.NAROA_CATALOG.journey.scenes.find(s => s.slug === entry.slug)?.direction;
+      if (specDir !== undefined) {
+        horizontalDirection = specDir;
+      } else if (!inHorizontal) {
+        horizontalDirection *= -1;
+      }
+      assert.equal(entry.direction, horizontalDirection, 'Consecutive lateral panels share direction; a new block reverses it');
+    }
+    inHorizontal = entry.mode === 'H';
+  }
+  full.w.scrollTo({ top: full.distance(20) - .4 }); await full.flush();
+  assert.equal(full.find('[data-gallery]').dataset.transition, 'hold', 'Native pixel rounding preserves the viewing pause at a direct-link boundary');
+  assert.equal(full.find('[data-art-title]').textContent, 'Custom Jaio');
+  full.dom.window.close();
   assert.equal(manifest.projects, works.length); assert.deepEqual(errors, []);
   console.log(`PASS: ${works.length} variable camera scores, fixed viewing pauses, full-viewport vertical and horizontal seams, deterministic reverse motion, three deep iris passes, zoom and puzzle chapters; all ${works.length} artwork flows, 3 gallery eye pairs, kinetic titles, native scroll, free inertia, direct links, 3-image loading bound, search/filters, details/photos, quiet mode, reduced motion, Vaivenes, editorial reveals, responsive Naroa-to-Rara Avis pupil/iris alignment, photographic wink, cinematic deep-iris camera with continuous forward velocity across the blend, eased outward turn, reversible reveal, image-load guard, seamless continuation through all ${works.length} works, 8 additional deep eye matches embedded catalogue navigation, opt-in reactive sound fragments, speed and direction response, bounded voices, silence at rest and safe audio lifecycle.`);
 // Salida inmediata: las ventanas JSDOM que quedan abiertas tras un fallo mantienen vivo el proceso

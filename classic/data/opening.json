@@ -1,0 +1,23 @@
+{
+  "note": "Recorrido de entrada de la portada, en este orden. El catálogo completo sigue en /obra/ y en el índice. Entre 12 y 20 slugs; el último es el cierre.",
+  "slugs": [
+    "marilyn-rocks",
+    "rara-avis",
+    "amor-en-conserva",
+    "amy-rocks",
+    "johnny-rocks",
+    "geisha",
+    "lagrimas-de-oro",
+    "el-gran-dakari",
+    "hugo-box",
+    "cantinflowers",
+    "la-pensadora",
+    "dar-la-lata",
+    "custom-jaio",
+    "el-reencuentro",
+    "pajarraca-azul",
+    "baroque-farrokh",
+    "entre-tantas-flores-de-dia",
+    "game-over"
+  ]
+}

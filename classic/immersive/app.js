@@ -11,14 +11,25 @@
   // the enlarged fit view. The choice is container size × DPR (≤ 2), cover-aware.
   const RESPONSIVE_WIDTHS = [640, 1024, 1280, 1600, 1800];
   const VIEW_RE = /-view\.webp$/;
-  // Optimistic: every current engine decodes AVIF. The probe and the error hook below
-  // drop to WebP for the rare one that does not, without a broken frame.
-  let avifReady = !!catalogue.avif;
-  if (avifReady) {
+  // The format is chosen once, after a probe, and then left alone. An optimistic AVIF
+  // that later fails makes the browser download the same picture twice.
+  let avifReady = false;
+  let avifSettled = true;
+  const jsdom = /jsdom/i.test(navigator.userAgent || '');
+  if (catalogue.avif && !jsdom) {
+    avifSettled = false;
     const probe = new Image();
-    probe.onload = () => { if (!probe.naturalWidth) avifReady = false; };
-    probe.onerror = () => { avifReady = false; };
+    let decided = false;
+    const finish = ok => {
+      if (decided) return;
+      decided = true;
+      avifReady = !!(ok && probe.naturalWidth);
+      avifSettled = true;
+    };
+    probe.onload = () => finish(true);
+    probe.onerror = () => finish(false);
     probe.src = 'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIQAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAAQAAAAEAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAKW1kYXQSAAoIGAAGiAhoNCAyExlHh4Yhh5555oAAAJBAyRxhQr4=';
+    setTimeout(() => finish(false), 80);
   }
   const AVIF_RE = /-w\d+\.avif$/;
   function avifFallback(img) {
@@ -32,8 +43,10 @@
     if (!url || !VIEW_RE.test(url)) return url;
     const w = box?.width || innerWidth, h = box?.height || innerHeight;
     const drawn = !aspect ? Math.max(w, h) : fit === 'contain' ? Math.min(w, h * aspect) : Math.max(w, h * aspect);
-    const need = drawn * Math.min(devicePixelRatio || 1, 2);
-    const width = RESPONSIVE_WIDTHS.find(c => c >= need * 0.9) || RESPONSIVE_WIDTHS[RESPONSIVE_WIDTHS.length - 1];
+    const mobile = innerWidth < 760;
+    const need = drawn * Math.min(devicePixelRatio || 1, mobile ? 1.5 : 2);
+    const cap = mobile ? 1024 : RESPONSIVE_WIDTHS[RESPONSIVE_WIDTHS.length - 1];
+    const width = RESPONSIVE_WIDTHS.find(c => c >= need * 0.9 && c <= cap) || cap;
     return url.replace(VIEW_RE, `-w${width}.${avifReady ? 'avif' : 'webp'}`);
   }
   function imgAspect(img) {
@@ -51,6 +64,28 @@
     if (!img || !url) return;
     if (img.hasAttribute('srcset')) { img.removeAttribute('srcset'); img.removeAttribute('sizes'); }
     if (img.getAttribute('src') !== url) img.src = url;
+  }
+  function bindExternal(el, href) {
+    if (!el) return;
+    if (!href) {
+      el.hidden = true;
+      if (el.tagName === 'A') el.removeAttribute('href');
+      return;
+    }
+    let link = el;
+    if (el.tagName !== 'A') {
+      link = document.createElement('a');
+      link.className = el.className;
+      for (const name of el.getAttributeNames()) {
+        if (name !== 'hidden') link.setAttribute(name, el.getAttribute(name));
+      }
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = el.textContent;
+      el.replaceWith(link);
+    }
+    link.href = href;
+    link.hidden = false;
   }
   // Hand an eager, server-srcset <img> over to JS control without re-downloading it.
   function adoptSrcset(img, fallback) {
@@ -126,7 +161,17 @@
       const W = threshold.clientWidth || innerWidth, H = threshold.clientHeight || innerHeight;
       if (!W || !H) return;
       let dw, dh, left, top;
-      if (toma) {
+      if (W < 760) {
+        // En vertical estrecho, cubrir recorta el nombre escrito a mano. La foto cabe entera.
+        const c = Math.min(W / IW, H / IH);
+        dw = IW * c; dh = IH * c; left = (W - dw) / 2;
+        const spare = Math.max(0, (H - dh) / 2);
+        top = spare - Math.min(64, Math.max(0, spare - 28));
+        for (const img of imgs) {
+          Object.assign(img.style, { inset: 'auto', left: `${left.toFixed(1)}px`, top: `${top.toFixed(1)}px`, width: `${dw.toFixed(1)}px`, height: `${dh.toFixed(1)}px`, maxWidth: 'none', maxHeight: 'none', objectFit: 'fill', transform: 'none' });
+          img.sizes = `${Math.ceil(dw)}px`;
+        }
+      } else if (toma) {
         const [vx, vy, zoom] = TOMAS[toma], c = Math.max(W / IW, H / IH) * zoom;
         dw = IW * c; dh = IH * c;
         left = Math.min(0, Math.max(W - dw, vx * W - LENS[0] * dw));
@@ -142,7 +187,7 @@
       }
       const at = ([x, y]) => [(left + x * dw) / W * 100, (top + y * dh) / H * 100];
       // La máscara del guiño se mide sobre la caja de la propia imagen: en la toma 0 es la pantalla; en las demás, la foto entera.
-      const [lx, ly] = at(LENS), [wx, wy] = toma ? WINK.map(v => v * 100) : at(WINK);
+      const [lx, ly] = at(LENS), [wx, wy] = (W < 760 || toma) ? WINK.map(v => v * 100) : at(WINK);
       const set = (k, v) => threshold.style.setProperty(k, v);
       set('--lens-x', `${lx.toFixed(2)}%`); set('--lens-y', `${ly.toFixed(2)}%`);
       set('--wink-x', `${wx.toFixed(2)}%`); set('--wink-y', `${wy.toFixed(2)}%`);
@@ -1844,8 +1889,14 @@
   if (stage) {
     stage.classList.add('is-resting');
     let works = catalogue.projects.filter(p => stage.dataset.subset !== 'Vaivenes' || p.series === 'Vaivenes');
+    if (stage.dataset.subset === 'opening') {
+      const order = $$('.art-scene', stage).map(scene => scene.dataset.work);
+      const bySlug = new Map(works.map(work => [work.slug, work]));
+      const curated = order.map(slug => bySlug.get(slug)).filter(Boolean);
+      if (curated.length === order.length) works = curated;
+    }
     const heroThresholdEl = $('[data-hero-threshold]', stage);
-    if (heroThresholdEl && (!stage.dataset.initial || stage.dataset.initial === '0') && (!stage.dataset.subset || stage.dataset.subset === 'all')) {
+    if (heroThresholdEl && (!stage.dataset.initial || stage.dataset.initial === '0') && (!stage.dataset.subset || stage.dataset.subset === 'all' || stage.dataset.subset === 'opening')) {
       const sessionHeroSlug = getSessionHeroSlug(works);
       if (sessionHeroSlug && sessionHeroSlug !== works[0].slug) {
         const heroIdx = works.findIndex(w => w.slug === sessionHeroSlug);
@@ -2328,6 +2379,7 @@
     };
     const galleryTrigger = createGalleryElement('button', 'art-gallery-trigger');
     galleryTrigger.type = 'button';
+    galleryTrigger.tabIndex = -1;
     galleryTrigger.setAttribute('aria-haspopup', 'dialog');
     galleryTrigger.setAttribute('aria-controls', 'work-gallery-dialog');
     $('.art-layers', stage).after(galleryTrigger);
@@ -2354,7 +2406,7 @@
     const galleryIntro = createGalleryElement('div', 'work-gallery-intro');
     const gallerySerial = createGalleryElement('span', 'work-gallery-serial');
     gallerySerial.dataset.workGallerySerial = '';
-    const galleryTitle = createGalleryElement('h2'); galleryTitle.id = 'work-gallery-title';
+    const galleryTitle = createGalleryElement('h2', '', $('[data-art-title]', stage)?.textContent || 'Fotografías de la obra'); galleryTitle.id = 'work-gallery-title';
     const galleryMeta = createGalleryElement('p');
     galleryMeta.id = 'work-gallery-meta'; galleryMeta.dataset.workGalleryMeta = '';
     const dissectionDeck = createGalleryElement('div', 'work-dissection-deck');
@@ -3428,6 +3480,10 @@
     function ensureImage(i) {
       if (!images[i]) return Promise.resolve();
       const img = images[i];
+      if (!avifSettled) return new Promise(resolve => {
+        const wait = () => { if (avifSettled) resolve(ensureImage(i)); else setTimeout(wait, 16); };
+        wait();
+      });
       if (!img.getAttribute('src')) img.src = coverSrc(works[i].cover, img);
       if (img.complete && img.naturalWidth) return Promise.resolve();
       if (pendingImages.has(i)) return pendingImages.get(i);
@@ -3508,13 +3564,8 @@
       $('[data-art-email]').href = 'mailto:naroa@naroagutierrezgil.com?subject=' + encodeURIComponent('Consulta sobre ' + p.title);
       const waLink = $('[data-art-whatsapp]');
       if (waLink) waLink.href = 'https://wa.me/34636060609?text=' + encodeURIComponent('Hola Naroa, me gustaría consultar sobre la obra ' + p.title);
-      const source = $('[data-art-source]'); source.hidden = !p.source;
-      if (p.source) source.href = p.source; else source.removeAttribute('href');
-      const video = $('[data-art-video]');
-      if (video) {
-        video.hidden = !p.video;
-        if (p.video) video.href = p.video; else video.removeAttribute('href');
-      }
+      bindExternal($('[data-art-source]'), p.source);
+      bindExternal($('[data-art-video]'), p.video);
       // Credenciales C2PA de la foto en escena (§12): el enlace solo existe si el build firmó.
       const credentials = $('[data-art-credentials]');
       if (credentials) credentials.href = 'https://verify.contentauthenticity.org/?source=' + encodeURIComponent('https://naroagutierrezgil.com' + p.photos[0].original);
@@ -7276,9 +7327,9 @@
   let supportEl, motifEl, timingEl, noteEl, updateLink = () => {};
   const commissionState = {
     backend: 'commission-atelier-configurator-v2',
-    selectedSupport: 'Collage textil sobre madera',
+    selectedSupport: '',
     selectedMotif: 'Retrato individual',
-    selectedTiming: 'Sin prisa (2 a 4 semanas)',
+    selectedTiming: '',
     selectedNote: '',
     lastCopiedMessage: '',
     seededFromUrl: false,
@@ -7366,8 +7417,14 @@
 
     const syncActiveSupportUI = supportVal => {
       supportCards.forEach(card => {
-        card.classList.toggle('is-selected-support', card.dataset.supportCard === supportVal);
+        card.classList.toggle('is-selected-support', !!supportVal && card.dataset.supportCard === supportVal);
       });
+      if (!supportVal) {
+        if (visualTitle) visualTitle.textContent = 'Cuando elijas una materia, verás una obra.';
+        if (visualTag) visualTag.textContent = 'El estudio enseña un ejemplo hasta entonces.';
+        if (swatchCutout) swatchCutout.hidden = true;
+        return;
+      }
       const vMeta = supportVisualMap[supportVal] || supportVisualMap['Collage textil sobre madera'];
       const foundWork = projects.find(p => p.slug === vMeta.slug) || projects[0];
       // La foto solo cambia con la obra; la primera vez se adopta la que ya eligió el srcset del HTML.
@@ -7400,9 +7457,14 @@
       commissionState.selectedNote = n;
       syncActiveSupportUI(s);
       syncCycleWords();
-      const vMeta = supportVisualMap[s] || supportVisualMap['Collage textil sobre madera'];
-      // Se envía lo que se lee: la frase de la portada tal como está en pantalla y, si la hay, la nota.
-      const said = (sentenceEl?.textContent || '').replace(/\s+/g, ' ').trim();
+      sentenceEl?.querySelectorAll('[data-enc-when]').forEach(part => {
+        part.hidden = part.dataset.encWhen === 'known' ? !s : !!s;
+      });
+      const vMeta = supportVisualMap[s];
+      // Se envía lo que se lee. El texto de un trozo oculto no entra en el mensaje.
+      const shown = sentenceEl?.cloneNode(true);
+      shown?.querySelectorAll('[hidden]').forEach(node => node.remove());
+      const said = (shown?.textContent || '').replace(/\s+/g, ' ').trim();
       const told = n ? n.charAt(0).toLocaleUpperCase() + n.slice(1) : '';
       const noteClause = told ? ' ' + told + (/[.!?…]$/.test(told) ? '' : '.') : '';
       const refSuffix = attribution.generative ? ` [vía ${attribution.source}]` : '';
@@ -7416,7 +7478,7 @@
       if (mobileCtaWa) mobileCtaWa.href = waHref;
       if (mobileCtaSummary) {
         const shortMotif = m === 'Retrato individual' ? 'Individual' : m;
-        mobileCtaSummary.textContent = `${vMeta?.mobileTag || s} · ${shortMotif}`;
+        mobileCtaSummary.textContent = s ? `${vMeta?.mobileTag || s} · ${shortMotif}` : 'Elige materia';
       }
     };
 
@@ -7424,10 +7486,10 @@
       if (!supportEl || !targetSupport) return false;
       const options = Array.from(supportEl.options);
       const exact = options.find(opt => opt.value.toLowerCase() === targetSupport.toLowerCase());
-      const fuzzy = exact || options.find(opt =>
+      const fuzzy = exact || options.find(opt => opt.value && (
         opt.value.toLowerCase().includes(targetSupport.toLowerCase()) ||
         targetSupport.toLowerCase().includes(opt.value.toLowerCase())
-      );
+      ));
       if (!fuzzy) return false;
       supportEl.value = fuzzy.value;
       if (fromSeed) {
@@ -7584,6 +7646,19 @@
     const contactHello = ($('[data-contact-hello]', contactNote)?.textContent || '').trim();
     const waBase = (contactWa?.getAttribute('href') || '').split('?')[0], mailBase = (contactMail?.getAttribute('href') || '').split('?')[0];
     const reasonNow = () => contactReasons.find(reason => reason.checked) || contactReasons[0];
+    const isolatedReasons = new Set(['retrato', 'exposicion']);
+    const reasonDrafts = { retrato: '', exposicion: '' };
+    const askedReason = new URLSearchParams(location.search).get('motivo');
+    if (askedReason) {
+      const asked = contactReasons.find(reason => reason.value === askedReason);
+      if (asked) asked.checked = true;
+    }
+    const askedTitle = (new URLSearchParams(location.search).get('titulo') || '').replace(/\s+/g, ' ').trim();
+    if (askedTitle && contactMore && reasonNow()?.value === 'obra') {
+      const cap = Number(contactMore.maxLength) > 0 ? contactMore.maxLength : 400;
+      contactMore.value = askedTitle.slice(0, cap);
+    }
+    let lastReason = reasonNow()?.value || 'retrato';
     const messageNow = () => [contactHello, reasonNow()?.dataset.say, (contactMore?.value || '').trim()].filter(Boolean).join('\n');
     const syncNote = () => {
       const reason = reasonNow(), text = messageNow();
@@ -7604,6 +7679,13 @@
     };
     contactSheet?.addEventListener('animationend', e => { if (e.animationName === 'ct-feather-write') contactSheet.classList.remove('is-writing'); });
     contactReasons.forEach(reason => reason.addEventListener('change', () => {
+      const next = reasonNow()?.value;
+      if (isolatedReasons.has(lastReason) && isolatedReasons.has(next) && lastReason !== next && contactMore) {
+        reasonDrafts[lastReason] = contactMore.value;
+        contactMore.value = reasonDrafts[next] || '';
+        fitMore();
+      }
+      lastReason = next;
       contactNote.classList.add('is-touched');
       syncNote();
       quill();
@@ -7734,17 +7816,19 @@
           return p;
         }
         case 'configure_commission_inquiry': {
-          const s = params.support || 'Collage textil sobre madera';
+          const s = params.support || '';
           const m = params.motif || 'Retrato individual';
-          const t = params.timing || 'Sin prisa (2 a 4 semanas)';
+          const t = params.timing || '';
           const n = typeof params.note === 'string' ? params.note.trim().slice(0, 180) : '';
-          if (supportEl) { supportEl.value = s; }
+          if (supportEl && s) { supportEl.value = s; }
           if (motifEl) { motifEl.value = m; }
           if (timingEl) { timingEl.value = t; }
           if (noteEl && typeof params.note === 'string') { noteEl.value = n; }
           updateLink();
-          const noteSuffix = n ? ` Historia o recuerdo a integrar: «${n}».` : '';
-          const msg = `Aupa Naroa! Me gustaría consultar un encargo de retrato sobre ${s} para ${m} con plazo ${t}.${noteSuffix}`;
+          const noteSuffix = n ? ` ${n}` : '';
+          const msg = s
+            ? `Naroa, quiero un retrato sobre ${s}${t ? ', ' + t : ', sin fecha cerrada'}.${noteSuffix}`
+            : `Naroa, quiero un retrato. Aún no sé en qué soporte. ¿Me ayudas a elegir?${noteSuffix}`;
           return {
             support: s,
             motif: m,

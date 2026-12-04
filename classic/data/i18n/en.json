@@ -110,6 +110,14 @@
    "View the work: {1} ↗"
   ],
   [
+   "^Ver las (\\d+) obras ↗$",
+   "View all {1} works ↗"
+  ],
+  [
+   "^Ver las (\\d+) obras$",
+   "View all {1} works"
+  ],
+  [
    "^Ver (.+)$",
    "View {1}"
   ],
@@ -765,6 +773,26 @@
   "Abrir catálogo completo (atajo: / o I)": "Open full catalogue (shortcut: / or I)",
   "Todas las páginas": "All pages",
   "Obras": "Works",
+  "Aún no sé en qué soporte": "I don’t know the material yet",
+  "Materia: Aún no sé en qué soporte. Pulsa para cambiar.": "Material: I don’t know the material yet. Press to change.",
+  "Plazo: sin fecha cerrada. Pulsa para cambiar.": "Timing: no date set. Press to change.",
+  "Naroa, quiero un retrato <1>de una persona</1><2> sobre </2><3/><4>Aún no sé en qué soporte</4><5/><6><7>sin fecha cerrada</7>.</6><8>. ¿Me ayudas a elegir?</8>": "Naroa, I want a portrait <1>of one person</1><2> on </2><3/><4>I don’t know the material yet</4><5/><6><7>no date set</7>.</6><8>. Can you help me choose?</8>",
+  "Naroa, quiero un retrato de una persona. Aún no sé en qué soporte. ¿Me ayudas a elegir?": "Naroa, I want a portrait of one person. I don’t know the material yet. Can you help me choose?",
+  ". ¿Me ayudas a elegir?": ". Can you help me choose?",
+  "sin fecha cerrada": "no date set",
+  "¿Solo tienes una foto antigua?": "Do you only have an old photo?",
+  "¿Cómo queda un retrato en tela vaquera?": "What does a portrait on denim look like?",
+  "¿Quieres proponer una exposición?": "Want to propose an exhibition?",
+  "Proponer una exposición": "Propose an exhibition",
+  "Para Navidad, dime qué día y te confirmo si llegamos.": "For Christmas, tell me the day and I’ll confirm whether we can make it.",
+  "Navidad · dime qué día y te confirmo si llegamos": "Christmas · tell me the day and I’ll confirm whether we can make it",
+  "Para Reyes, dime qué día y te confirmo si llegamos.": "For Epiphany, tell me the day and I’ll confirm whether we can make it.",
+  "Reyes · dime qué día y te confirmo si llegamos": "Epiphany · tell me the day and I’ll confirm whether we can make it",
+  "Cuando elijas una materia, verás una obra.": "When you choose a material, you’ll see a work.",
+  "El estudio enseña un ejemplo hasta entonces.": "Until then the studio shows an example.",
+  "Escribir sobre esta obra ↗": "Write about this work ↗",
+  "Custom Jaio, un retrato sobre tela vaquera cosida": "Custom Jaio, a portrait on sewn denim",
+  "Elige materia": "Choose a material",
   "Otra manera de mirar.": "Another way of looking.",
   "Pizarra, collage, Vaivenes y objetos": "Slate, collage, Vaivenes and objects",
   "86 obras": "86 works",

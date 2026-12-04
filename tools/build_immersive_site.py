@@ -243,6 +243,22 @@ def face_fit(role, coef, w, h, tiles):
     return mask
 
 
+def source_anchor(attr, href, label):
+    """Sin dirección no hay <a>: un enlace vacío no se publica."""
+    if href:
+        return f'<a class="source-link" {attr} href="{esc(href)}" target="_blank" rel="noopener noreferrer">{label}</a>'
+    return f'<span class="source-link" {attr} hidden>{label}</span>'
+
+
+# La frase del objeto original (carta, entrada, prenda) no está confirmada por Naroa.
+# Con False no se publica. No afirmar disponibilidad del estudio ni un método de envío.
+SHOW_OBJECT_NOTE = False
+OBJECT_NOTE = (
+    "Si guardas una carta, una entrada o una prenda, enséñame primero una foto. "
+    "Antes de enviarme el original, hablamos de cómo podría formar parte de la obra."
+)
+
+
 def build(output, minify=True):
     output.mkdir(parents=True, exist_ok=True)
     media = output / "immersive" / "media"
@@ -409,8 +425,8 @@ def build(output, minify=True):
     unmeasured = [slug for slug, item in measured.items() if not item[3]]
     if unmeasured:
         print(f"Índice: {len(unmeasured)} obra(s) sin mirada medida sobre su portada (banda centrada): {', '.join(unmeasured)}")
-    portrait = derivative("/images/sobre-mi/naroa-monoculo.jpg", 3468, quality=94)
-    portrait_wink = derivative("/images/sobre-mi/naroa-monoculo-guino.png", 3468, quality=94)
+    portrait = derivative("/images/sobre-mi/naroa-monoculo.jpg", 3468, quality=82)
+    portrait_wink = derivative("/images/sobre-mi/naroa-monoculo-guino.png", 3468, quality=80)
     cantinflowers = derivative("/images/trayectoria/cantinflowers.jpg")
     assert [scene["slug"] for scene in journey["scenes"]] == [p["slug"] for p in projects], "Camera score must cover the ordered catalogue exactly"
     assert all(scene["mode"] in journey["durations"] for scene in journey["scenes"])
@@ -447,7 +463,7 @@ def build(output, minify=True):
     portrait_srcset = width_srcset("/images/sobre-mi/naroa-monoculo.jpg", portrait)
     portrait_wink_srcset = width_srcset("/images/sobre-mi/naroa-monoculo-guino.png", portrait_wink)
     # Full-bleed cover: a tall phone is height-bound (x0.9 = the 10% upscale tolerance of app.js).
-    portrait_sizes = "(max-aspect-ratio: 2201/3468) calc(100vh * 0.5712), calc(90vw + 2px)"
+    portrait_sizes = "(max-width: 760px) 100vw, (max-aspect-ratio: 2201/3468) min(1100px, calc(100vh * 0.5712)), min(1280px, calc(90vw + 2px))"
     menu_portrait = derivative("/images/sobre-mi/naroa-monoculo.jpg", 900)
     menu_portrait_wink = derivative("/images/sobre-mi/naroa-monoculo-guino.png", 900)
     # El guiño está hecho con IA (§7): se sirve en sus variantes, siempre con el aviso al lado; el PNG entero
@@ -883,7 +899,10 @@ def build(output, minify=True):
     season_today = datetime.now().date()
     season_lines = []
     season_nav_lines = []
-    for season_key, season_text, season_short in (("pedidos_hasta", "Para que llegue en Navidad, encargos hasta el {}.", "Navidad · encargos hasta el {}"), ("reyes_hasta", "Para Reyes, hasta el {}.", "Reyes · encargos hasta el {}")):
+    for season_key, season_text, season_short in (
+        ("pedidos_hasta", "Para Navidad, dime qué día y te confirmo si llegamos.", "Navidad · dime qué día y te confirmo si llegamos"),
+        ("reyes_hasta", "Para Reyes, dime qué día y te confirmo si llegamos.", "Reyes · dime qué día y te confirmo si llegamos"),
+    ):
         season_iso = season_cfg.get(season_key)
         if season_iso and datetime.strptime(season_iso, "%Y-%m-%d").date() >= season_today:
             season_day = datetime.strptime(season_iso, "%Y-%m-%d").date()
@@ -1260,7 +1279,13 @@ def build(output, minify=True):
         return work_alt(q) if story.startswith("Ficha técnica") or len(story) < 90 else story
 
     def gallery(path, initial=0, subset="all", title=None, description=None, schema=None):
-        selected = [p for p in projects if subset != "Vaivenes" or p["series"] == "Vaivenes"]
+        if subset == "Vaivenes":
+            selected = [q for q in projects if q["series"] == "Vaivenes"]
+        elif subset == "opening":
+            by_slug = {q["slug"]: q for q in projects}
+            selected = [by_slug[slug] for slug in read_data("opening")["slugs"]]
+        else:
+            selected = list(projects)
         p = selected[initial]
         # On the home the first scene sits under the monocle threshold and app.js swaps in a
         # per-session hero, so no artwork is fetched until that choice is made.
@@ -1291,8 +1316,14 @@ def build(output, minify=True):
         title_tag = "h2" if description and not work_page else "h1"
         intro_html = f'<h1 class="sr-only"{" data-home-intro" if threshold_page else ""}>{esc(description)}</h1>' if title_tag == "h2" else ''
         work_intro = f'<div class="sr-only" data-work-intro><p>{esc(p["story"])}</p><dl>{facts_html}</dl></div>' if work_page else ''
-        body = f'''<main id="main" class="art-scroll" style="--steps:{len(selected)-1}">{intro_html}<section class="art-stage" data-gallery data-initial="{initial}" data-subset="{subset}"><div class="art-layers">{stages}</div>{threshold_html}<div class="art-shade" aria-hidden="true"></div><div class="art-stickman" data-stickman aria-hidden="true" hidden><div class="stickman-runner" data-stick-runner><svg viewBox="0 0 110 120" class="stickman-svg" aria-hidden="true"><ellipse data-stick-shadow cx="50" cy="103" rx="18" ry="2.6" fill="rgba(247,213,148,0.28)" /><path data-stick-scarf-gold d="M52,34 Q30,24 10,38" stroke="#f7d594" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.78" /><path data-stick-scarf d="M54,32 Q34,28 16,36" stroke="#fffdf4" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.92" /><polyline data-stick-hair points="49,10 54,3 57,10 63,4 62,12" stroke="#fffdf4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" /><circle data-stick-head cx="58" cy="20" r="9.5" stroke="#fffdf4" stroke-width="3.2" fill="#070706" /><circle data-stick-eye cx="62" cy="18.5" r="1.8" fill="#fffdf4" /><line data-stick-torso x1="56" y1="29" x2="50" y2="62" stroke="#fffdf4" stroke-width="3.8" stroke-linecap="round" /><polyline data-stick-arm-l points="55,36 39,48 29,39" stroke="#fffdf4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" /><polyline data-stick-arm-r points="55,36 69,46 81,34" stroke="#fffdf4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" /><polyline data-stick-leg-l points="50,62 34,82 22,102" stroke="#fffdf4" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none" /><polyline data-stick-leg-r points="50,62 68,80 80,100" stroke="#fffdf4" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none" /><line data-stick-dust-1 x1="26" y1="98" x2="6" y2="98" stroke="rgba(255,253,244,0.82)" stroke-width="2.6" stroke-linecap="round" /><line data-stick-dust-2 x1="32" y1="105" x2="12" y2="105" stroke="rgba(255,253,244,0.55)" stroke-width="2.2" stroke-linecap="round" /><circle data-stick-spark cx="18" cy="93" r="2.2" fill="rgba(255,253,244,0.85)" /><circle data-stick-spark-2 cx="10" cy="88" r="1.7" fill="rgba(247,213,148,0.9)" /><circle data-stick-spark-3 cx="24" cy="97" r="1.4" fill="rgba(237,188,164,0.85)" /></svg></div></div><div class="kinetic-title" data-kinetic-title aria-hidden="true"></div><nav class="art-index" aria-label="Recorrido de obras">{nav}</nav><div class="art-bottom"><div><div data-art-copy aria-live="polite"><p class="art-counter"><span data-counter>{initial+1:02d} / {len(selected):02d}</span><small data-journey-cue>Desplázate para recorrer ↕</small></p><{title_tag} data-art-title>{esc(p['title'])}</{title_tag}><p class="art-material" data-art-material>{esc(p['label'])}</p></div><button type="button" class="art-story-link" data-open-story>Sobre esta obra <span aria-hidden="true">+</span></button></div><div class="art-controls"><div class="art-view-actions"><button type="button" data-effects aria-pressed="true">Pausar efectos</button><button type="button" class="kintsugi-toggle-btn" data-kintsugi-toggle hidden aria-pressed="false">Rasgado Kintsugi ✦</button><button type="button" data-fit aria-pressed="false">Ver imagen completa ↗</button><button type="button" data-lens aria-pressed="false">Lupa</button><button type="button" data-open-photos>Otras miradas ↗</button><button type="button" data-visit-portrait data-visit-more hidden>El retrato de tu visita <span aria-hidden="true">↗</span></button><button type="button" class="ouroboros-loop-btn" data-ouroboros hidden aria-label="Volver al origen de la exposición">Volver al origen ↺</button>{social_share_dock(is_finale=True)}</div><div class="art-arrows"><button type="button" data-prev aria-label="Obra anterior"{' disabled' if initial==0 else ''}>←</button><button type="button" data-next aria-label="Obra siguiente"{' disabled' if initial==len(selected)-1 else ''}>→</button></div></div></div><button type="button" class="restore-ui" data-restore hidden>Volver a la navegación ↙</button><div class="art-progress" aria-hidden="true"><span></span></div></section>{work_intro}</main>
-<dialog id="story-dialog" class="story-dialog" aria-labelledby="story-title"><div class="dialog-top"><span data-story-category>{esc(p['label'])}</span><button type="button" data-close-dialog>Cerrar ×</button></div><div class="story-body"><h2 id="story-title">{esc(p['title'])}</h2><p data-story>{esc(p['story'])}</p><dl data-facts>{facts_html}</dl><p class="art-credit" data-credit>{esc(p['credit'] or '')}</p><div class="story-actions"><a class="text-link" data-art-email href="mailto:naroa@naroagutierrezgil.com?subject={quote('Consulta sobre '+p['title'])}">Consultar por email ↗</a><a class="text-link" data-art-whatsapp href="https://wa.me/34636060609?text={quote('Hola Naroa, me gustaría consultar sobre la obra ' + p['title'])}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a><button type="button" class="text-link" data-share-link>Compartir enlace directo ↗</button>{social_share_dock(url=ORIGIN + '/obra/' + p['slug'] + '/', title=p['title'])}</div><a class="source-link" data-art-video{' hidden' if not p.get('video') else ''} href="{esc(p.get('video') or '')}" target="_blank" rel="noopener noreferrer">Ver proceso en YouTube ↗</a><a class="source-link" data-art-source{' hidden' if not p['source'] else ''} href="{esc(p['source'] or '')}" target="_blank" rel="noopener noreferrer">Ver publicación de la artista ↗</a>{credentials_link(p)}</div><a class="story-footer" href="/retratos-por-encargo-bilbao/">Tu propio retrato empieza aquí ↗</a></dialog>
+        see_all = f'<a class="art-see-all" href="/obra/#indice" data-open-index>Ver las {len(projects)} obras</a>' if subset == "opening" else ''
+        story_footer = (
+            f'<a class="story-footer" href="/contacto/?motivo=obra&amp;titulo={quote(p["title"], safe="")}">Escribir sobre esta obra ↗</a>'
+            if work_page else
+            '<a class="story-footer" href="/retratos-por-encargo-bilbao/">Tu propio retrato empieza aquí ↗</a>'
+        )
+        body = f'''<main id="main" class="art-scroll" style="--steps:{len(selected)-1}">{intro_html}<section class="art-stage" data-gallery data-initial="{initial}" data-subset="{subset}"><div class="art-layers">{stages}</div>{threshold_html}<div class="art-shade" aria-hidden="true"></div><div class="art-stickman" data-stickman aria-hidden="true" hidden><div class="stickman-runner" data-stick-runner><svg viewBox="0 0 110 120" class="stickman-svg" aria-hidden="true"><ellipse data-stick-shadow cx="50" cy="103" rx="18" ry="2.6" fill="rgba(247,213,148,0.28)" /><path data-stick-scarf-gold d="M52,34 Q30,24 10,38" stroke="#f7d594" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.78" /><path data-stick-scarf d="M54,32 Q34,28 16,36" stroke="#fffdf4" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.92" /><polyline data-stick-hair points="49,10 54,3 57,10 63,4 62,12" stroke="#fffdf4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" /><circle data-stick-head cx="58" cy="20" r="9.5" stroke="#fffdf4" stroke-width="3.2" fill="#070706" /><circle data-stick-eye cx="62" cy="18.5" r="1.8" fill="#fffdf4" /><line data-stick-torso x1="56" y1="29" x2="50" y2="62" stroke="#fffdf4" stroke-width="3.8" stroke-linecap="round" /><polyline data-stick-arm-l points="55,36 39,48 29,39" stroke="#fffdf4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" /><polyline data-stick-arm-r points="55,36 69,46 81,34" stroke="#fffdf4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" /><polyline data-stick-leg-l points="50,62 34,82 22,102" stroke="#fffdf4" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none" /><polyline data-stick-leg-r points="50,62 68,80 80,100" stroke="#fffdf4" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none" /><line data-stick-dust-1 x1="26" y1="98" x2="6" y2="98" stroke="rgba(255,253,244,0.82)" stroke-width="2.6" stroke-linecap="round" /><line data-stick-dust-2 x1="32" y1="105" x2="12" y2="105" stroke="rgba(255,253,244,0.55)" stroke-width="2.2" stroke-linecap="round" /><circle data-stick-spark cx="18" cy="93" r="2.2" fill="rgba(255,253,244,0.85)" /><circle data-stick-spark-2 cx="10" cy="88" r="1.7" fill="rgba(247,213,148,0.9)" /><circle data-stick-spark-3 cx="24" cy="97" r="1.4" fill="rgba(237,188,164,0.85)" /></svg></div></div><div class="kinetic-title" data-kinetic-title aria-hidden="true"></div><nav class="art-index" aria-label="Recorrido de obras">{nav}</nav><div class="art-bottom"><div><div data-art-copy aria-live="polite"><p class="art-counter"><span data-counter>{initial+1:02d} / {len(selected):02d}</span><small data-journey-cue>Desplázate para recorrer ↕</small>{see_all}</p><{title_tag} data-art-title>{esc(p['title'])}</{title_tag}><p class="art-material" data-art-material>{esc(p['label'])}</p></div><button type="button" class="art-story-link" data-open-story>Sobre esta obra <span aria-hidden="true">+</span></button></div><div class="art-controls"><div class="art-view-actions"><button type="button" data-effects aria-pressed="true">Pausar efectos</button><button type="button" class="kintsugi-toggle-btn" data-kintsugi-toggle hidden aria-pressed="false">Rasgado Kintsugi ✦</button><button type="button" data-fit aria-pressed="false">Ver imagen completa ↗</button><button type="button" data-lens aria-pressed="false">Lupa</button><button type="button" data-open-photos>Otras miradas ↗</button><button type="button" data-visit-portrait data-visit-more hidden>El retrato de tu visita <span aria-hidden="true">↗</span></button><button type="button" class="ouroboros-loop-btn" data-ouroboros hidden aria-label="Volver al origen de la exposición">Volver al origen ↺</button>{social_share_dock(is_finale=True)}</div><div class="art-arrows"><button type="button" data-prev aria-label="Obra anterior"{' disabled' if initial==0 else ''}>←</button><button type="button" data-next aria-label="Obra siguiente"{' disabled' if initial==len(selected)-1 else ''}>→</button></div></div></div><button type="button" class="restore-ui" data-restore hidden>Volver a la navegación ↙</button><div class="art-progress" aria-hidden="true"><span></span></div></section>{work_intro}</main>
+<dialog id="story-dialog" class="story-dialog" aria-labelledby="story-title"><div class="dialog-top"><span data-story-category>{esc(p['label'])}</span><button type="button" data-close-dialog>Cerrar ×</button></div><div class="story-body"><h2 id="story-title">{esc(p['title'])}</h2><p data-story>{esc(p['story'])}</p><dl data-facts>{facts_html}</dl><p class="art-credit" data-credit>{esc(p['credit'] or '')}</p><div class="story-actions"><a class="text-link" data-art-email href="mailto:naroa@naroagutierrezgil.com?subject={quote('Consulta sobre '+p['title'])}">Consultar por email ↗</a><a class="text-link" data-art-whatsapp href="https://wa.me/34636060609?text={quote('Hola Naroa, me gustaría consultar sobre la obra ' + p['title'])}" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a><button type="button" class="text-link" data-share-link>Compartir enlace directo ↗</button>{social_share_dock(url=ORIGIN + '/obra/' + p['slug'] + '/', title=p['title'])}</div>{source_anchor('data-art-video', p.get('video') or '', 'Ver proceso en YouTube ↗')}{source_anchor('data-art-source', p['source'] or '', 'Ver publicación de la artista ↗')}{credentials_link(p)}</div>{story_footer}</dialog>
 <dialog id="photos-dialog" class="photos-dialog" aria-labelledby="photos-heading"><div class="dialog-top"><span id="photos-heading">{esc(p['title'])}</span><button type="button" data-close-dialog>Cerrar ×</button></div><div class="photo-view"><button type="button" data-photo-prev aria-label="Fotografía anterior">←</button><img data-photo-image data-src="{p['photos'][0]['src']}" alt="{esc(work_alt(p, p['photos'][0]['caption']))}" decoding="async"><button type="button" data-photo-next aria-label="Fotografía siguiente">→</button></div><p data-photo-caption aria-live="polite"></p></dialog>'''
         artwork_photos = []
         for idx, ph in enumerate(p["photos"]):
@@ -1461,7 +1492,7 @@ def build(output, minify=True):
             ],
         },
     }
-    gallery("/", 0, title="Naroa Gutiérrez Gil · Artista plástica y retratista en Bilbao", description=f"Obra de Naroa Gutiérrez Gil, artista plástica y retratista en Bilbao y Bizkaia. {len(projects)} retratos en dibujo, pintura, collage, objetos intervenidos y pizarra.", schema=home_schema)
+    gallery("/", 0, subset="opening", title="Naroa Gutiérrez Gil · Artista plástica y retratista en Bilbao", description=f"Obra de Naroa Gutiérrez Gil, artista plástica y retratista en Bilbao y Bizkaia. {len(projects)} retratos en dibujo, pintura, collage, objetos intervenidos y pizarra.", schema=home_schema)
     gallery("/obra/", 0, title=f"Obra · {len(projects)} retratos, collage y objetos", description=f"Catálogo de {len(projects)} obras de Naroa Gutiérrez Gil, retratista en Bilbao: retratos en pizarra, collage textil sobre madera, dibujo y objetos intervenidos, con técnica, soporte y medidas.", schema=catalogue_schema)
     for i, p in enumerate(projects):
         gallery(f"/obra/{p['slug']}/", i)
@@ -1533,7 +1564,7 @@ def build(output, minify=True):
         '<div class="artist-brief-text"><h2 id="artist-brief-heading">¿Quién es<br><span>Naroa?</span></h2>'
         f'<p class="lead">Naroa Gutiérrez Gil es artista plástica y retratista en Bilbao. Trabaja el retrato en dibujo, pintura, collage, objetos intervenidos y pizarra natural; esta web cataloga {len(projects)} de sus obras.</p>'
         f'<p>Su trayectoria documentada reúne {len(about_events)} encuentros con el público entre {min(about_years)} y {max(about_years)}: {counted(about_kinds["solo"], "exposición individual", "exposiciones individuales")}, {counted(about_kinds["group"], "colectiva", "colectivas")}, {counted(about_kinds["market"], "mercado de arte", "mercados de arte")} y {counted(about_kinds["street"], "paseo", "paseos")} de la Walking Gallery por las calles de Bilbao. Hoy pinta también retratos por encargo a partir de tus fotos.</p>'
-        f'<div class="chapter-links">{about_link("/retratos-por-encargo-bilbao/", "Encargar un retrato")}{about_link("/trayectoria/", "Recorrer su trayectoria")}</div></div>'
+        f'<div class="chapter-links">{about_link("/retratos-por-encargo-bilbao/", "Encargar un retrato")}{about_link("/contacto/?motivo=exposicion", "Proponer una exposición")}{about_link("/trayectoria/", "Recorrer su trayectoria")}</div></div>'
         '<dl class="artist-facts"><div><dt>Oficio</dt><dd>Artista plástica y retratista</dd></div><div><dt>Dónde</dt><dd>Bilbao, Bizkaia</dd></div>'
         '<div><dt>Materias</dt><dd>Dibujo, pintura, collage, objetos intervenidos y pizarra natural</dd></div>'
         f'<div><dt>Obra</dt><dd><a href="/obra/#indice">{len(projects)} piezas catalogadas</a> · series DiviNos y Vaivenes</dd></div>'
@@ -1913,6 +1944,7 @@ def build(output, minify=True):
     # La portada es el encargo: una frase gigante con tres palabras que se cambian al tocarlas.
     # Cada <option> lleva en data-say cómo se dice dentro de la frase; app.js las recorre.
     cfg_supports = [
+        ("", "Aún no sé en qué soporte"),
         ("Collage textil sobre madera", "tela vaquera cosida"),
         ("Pizarra natural rústica", "pizarra natural"),
         ("Caja personalizada u objeto", "una lata de conserva"),
@@ -1937,6 +1969,7 @@ def build(output, minify=True):
         ("Ídolo o artista", "de mi artista favorita"),
     ]
     cfg_timings = [
+        ("", "sin fecha cerrada"),
         ("Sin prisa (2 a 4 semanas)", "sin prisa"),
         ("Fecha señalada próxima", "para una fecha señalada"),
         ("Cumpleaños", "para un cumpleaños"),
@@ -1945,7 +1978,7 @@ def build(output, minify=True):
     ]
 
     # Lo que se envía es la frase tal cual se lee en pantalla; app.js la recompone al tocar una palabra.
-    default_cfg_msg = f"Naroa, quiero un retrato {cfg_motifs[0][1]} sobre {cfg_supports[0][1]}, {cfg_timings[0][1]}."
+    default_cfg_msg = f"Naroa, quiero un retrato {cfg_motifs[0][1]}. {cfg_supports[0][1]}. ¿Me ayudas a elegir?"
 
     def cfg_select(field, label, options):
         opts = ''.join(f'<option value="{esc(value)}" data-say="{esc(say)}">{esc(value)}</option>' for value, say in options)
@@ -1961,9 +1994,16 @@ def build(output, minify=True):
         '<h1 id="enc-title" class="enc-kicker">Retrato personalizado pintado a mano <span>· a partir de tu foto, desde Bilbao a toda España</span></h1>'
         + season_note +
         '<p class="enc-sentence">Naroa, quiero un retrato '
-        + cfg_word("motif", "A quién", cfg_motifs) + ' sobre '
-        + cfg_word("support", "Materia", cfg_supports) + ', '
-        + cfg_word("timing", "Plazo", cfg_timings) + '.</p>'
+        + cfg_word("motif", "A quién", cfg_motifs)
+        + '<span data-enc-when="known" hidden> sobre </span>'
+        + '<span data-enc-when="open">. </span>'
+        + cfg_word("support", "Materia", cfg_supports)
+        + '<span data-enc-when="known" hidden>, </span>'
+        + '<span data-enc-when="known" hidden>' + cfg_word("timing", "Plazo", cfg_timings) + '.</span>'
+        + '<span data-enc-when="open">. ¿Me ayudas a elegir?</span></p>'
+        '<p class="enc-doubts"><a href="/retrato-de-un-ser-querido-fallecido/">¿Solo tienes una foto antigua?</a>'
+        '<a href="/obra/custom-jaio/">¿Cómo queda un retrato en tela vaquera?</a>'
+        '<a href="/contacto/?motivo=exposicion">¿Quieres proponer una exposición?</a></p>'
         '<p class="enc-hint" aria-hidden="true">↑ Toca lo subrayado y la frase cambia.</p>'
         '<p id="cfg-seed-banner" class="enc-seed" data-cfg-seed-banner hidden></p>'
         '<label class="enc-note" for="cfg-note"><span>Y cuéntame algo suyo <small>(opcional)</small></span>'
@@ -1979,16 +2019,16 @@ def build(output, minify=True):
         + cfg_select("timing", "Plazo", cfg_timings)
         + '</div>'
         '<figure class="enc-hero-art">'
-        f'<img id="cfg-visual-img" src="{jaio["cover"]}" alt="Obra de muestra de la materia elegida" width="{jaio["photos"][0]["width"]}" height="{jaio["photos"][0]["height"]}" decoding="async" fetchpriority="high">'
-        '<img id="cfg-swatch-cutout" class="enc-swatch" src="/images/catalogo/commission-jaio-button.webp" width="131" height="140" alt="Botón rojo cosido a mano sobre tela vaquera" decoding="async">'
-        '<figcaption><strong id="cfg-visual-title">Custom Jaio · Collage textil y madera</strong><span id="cfg-visual-tag">Tela vaquera, costuras y dibujo</span></figcaption>'
+        f'<img id="cfg-visual-img" src="{jaio["cover"]}" alt="Custom Jaio, un retrato sobre tela vaquera cosida" width="{jaio["photos"][0]["width"]}" height="{jaio["photos"][0]["height"]}" decoding="async" fetchpriority="high">'
+        '<img id="cfg-swatch-cutout" class="enc-swatch" src="/images/catalogo/commission-jaio-button.webp" width="131" height="140" alt="Botón rojo cosido a mano sobre tela vaquera" decoding="async" hidden>'
+        '<figcaption><strong id="cfg-visual-title">Cuando elijas una materia, verás una obra.</strong><span id="cfg-visual-tag">El estudio enseña un ejemplo hasta entonces.</span></figcaption>'
         '</figure>'
         '</section>'
     )
 
     # Cuatro encargos de verdad: habla la obra; debajo, una línea y el enlace a su ficha.
     stories = [
-        ("Reunir dos miradas en el tiempo.", "el-reencuentro"),
+        ("¿Solo tienes una foto antigua?", "el-reencuentro"),
         ("Una felicitación colectiva con Don Vito.", "la-famiglia"),
         ("Vacaciones en el mar sobre madera.", "the-love-boat"),
         ("Capas articuladas en una lata de conserva.", "multi-dimensional-love"),
@@ -2069,7 +2109,7 @@ def build(output, minify=True):
         f'</div>'
         f'</section>'
         f'<aside class="atelier-mobile-cta" data-atelier-mobile-cta aria-label="Acceso rápido a tu encargo">'
-        f'<a class="atelier-mobile-cta-config" href="#configurador"><span>Mi encargo ↑</span><small data-mobile-cta-summary>Tela Vaquera · Individual</small></a>'
+        f'<a class="atelier-mobile-cta-config" href="#configurador"><span>Mi encargo ↑</span><small data-mobile-cta-summary>Elige materia</small></a>'
         f'<a class="atelier-mobile-cta-wa" data-mobile-cta-wa href="https://wa.me/34636060609?text={quote(default_cfg_msg)}" target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>'
         f'</aside>'
     )
@@ -2251,10 +2291,12 @@ def build(output, minify=True):
         ("A toda España", "Envío con seguimiento hasta la puerta. En Bilbao y Bizkaia, entrega en mano."),
     ]
     rp_conditions_html = '<dl class="rp-facts">' + ''.join(f'<div><dt>{esc(dt)}</dt><dd>{esc(dd)}</dd></div>' for dt, dd in rp_conditions) + '</dl>'
+    if SHOW_OBJECT_NOTE:
+        rp_conditions_html += f'<p class="rp-text" data-object-note>{esc(OBJECT_NOTE)}</p>'
     rp_q_price = ("¿Cuánto cuesta?", "No hay una tarifa fija: depende del soporte y del tamaño. Naroa da una cifra cerrada y por escrito antes de empezar.")
     rp_q_objects = ("¿Se puede incluir algún objeto o recuerdo?", "Sí. Naroa integra objetos reales en sus piezas: cartas, entradas, botones, telas, chapas, billetes de tren. Se le envían o se llevan al estudio de Bilbao y pasan a formar parte de la obra.")
 
-    def rp_page(path, title, description, kicker, h1, lead, works_heading, works, extra, questions, wa_text, mail_subject, about_name, details=(), hero_detail=None):
+    def rp_page(path, title, description, kicker, h1, lead, works_heading, works, extra, questions, wa_text, mail_subject, about_name, details=(), hero_detail=None, season_in_hero=True):
         page_faqs.append((path, about_name, questions))
         cover = works[0][0]
         # La cabecera lleva obra: la única de la página o, si hay varias, un detalle de la primera (`hero_detail`).
@@ -2280,12 +2322,14 @@ def build(output, minify=True):
             + '<a class="rp-link" href="/como-se-hace-un-retrato/">Cómo se hace un retrato ↗</a><a class="rp-link" href="/retratos-por-encargo-bilbao/">Todos los encargos ↗</a></p></section>'
         )
         rp_images[path] = [(w, w["photos"][0]) for w, _ in works] + ([(hero_work, hero_ph)] if hero_ph else []) + [(w, next(ph for ph in w["photos"] if (ph.get("caption") or "").startswith(start))) for w, start in details]
+        hero_season = season_note if season_in_hero else ''
+        order_season = '' if season_in_hero else season_note
         body = (
             '<main id="main" class="retrato-pagina">'
-            f'<header class="rp-hero"><div class="rp-hero-copy"><p class="rp-kicker">{esc(kicker)}</p><h1 class="rp-title">{esc(h1)}</h1>{season_note}{lead}</div>{hero_art}</header>'
+            f'<header class="rp-hero"><div class="rp-hero-copy"><p class="rp-kicker">{esc(kicker)}</p><h1 class="rp-title">{esc(h1)}</h1>{hero_season}{lead}</div>{hero_art}</header>'
             f'<section class="rp-section" aria-labelledby="rp-obras"><h2 id="rp-obras" class="rp-h2">{esc(works_heading)}</h2>{works_html}{extra}</section>'
             f'{details_html}'
-            f'<section class="rp-section" aria-labelledby="rp-condiciones"><h2 id="rp-condiciones" class="rp-h2">Cómo se encarga</h2>'
+            f'<section class="rp-section" aria-labelledby="rp-condiciones"><h2 id="rp-condiciones" class="rp-h2">Cómo se encarga</h2>{order_season}'
             '<p class="rp-text">Se le escribe a Naroa por WhatsApp o por correo con la foto o las fotos que haya y un par de líneas sobre la persona. Ella propone soporte y tamaño, y da el precio por escrito antes de empezar.</p>'
             f'{rp_conditions_html}</section>'
             f'<section class="rp-section rp-faq" aria-labelledby="rp-dudas"><h2 id="rp-dudas" class="rp-h2">Dudas habituales</h2>{faq}</section>'
@@ -2395,6 +2439,7 @@ def build(output, minify=True):
         "Hola Naroa, me gustaría encargar un retrato en recuerdo de una persona. Te enseño la foto que tengo.",
         "Retrato en recuerdo de un ser querido",
         "Retrato en recuerdo de un ser querido, pintado a mano desde una fotografía antigua",
+        season_in_hero=False,
     )
 
     rp_page(
@@ -2924,7 +2969,7 @@ def build(output, minify=True):
                 "url": ORIGIN + "/retratos-por-encargo-bilbao/",
                 "provider": ORIGIN + "/#artist",
                 # Los soportes que ofrece la frase de la página; las condiciones, las confirmadas (§13.2).
-                "supports": [value for value, _ in cfg_supports],
+                "supports": [value for value, _ in cfg_supports if value],
                 "pricing_policy": "Cifra cerrada y por escrito antes de empezar.",
                 "turnaround": "De 2 a 4 semanas.",
                 "delivery": "En mano en Bilbao y Bizkaia; fuera, envío con número de seguimiento.",
