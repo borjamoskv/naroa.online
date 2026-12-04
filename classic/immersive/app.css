@@ -3792,7 +3792,13 @@ body.page-cuaderno .site-nav.is-scrolled{text-shadow:none}
 dialog.menu-dialog .menu-name>small.menu-season,.menu-name>small.menu-season{color:#edbca4}
 /* En móvil cabe en una línea hasta 320 px, baja un poco para no rozar la firma y solo sale en la galería: en las páginas
    editoriales el texto empieza bajo la cabecera y el plazo se lee en el menú. */
-@media(max-width:760px){.season-nav{right:6%;bottom:-10px;padding:8px 0;letter-spacing:.06em;font-size:clamp(8.5px,2.75vw,10px)}.editorial-page .season-nav{display:none}}
+@media (max-width: 760px) {
+  .season-nav {
+    right: 6%; top: max(74px, calc(100% - 20px)); bottom: auto; max-width: calc(88% - 5rem);
+    padding: 8px 0; letter-spacing: .06em; font-size: clamp(8.5px, 2.75vw, 10px); white-space: normal;
+  }
+  .editorial-page .season-nav { display: none; }
+}
 @media print{.season-nav{display:none}}
 body.page-retratos-por-encargo-bilbao .enc-also{display:flex;flex-wrap:wrap;gap:12px 34px;margin-top:clamp(28px,4vw,48px)}
 /* «Cómo se hace un retrato»: una fila por obra, de la pieza a medias a la acabada. Las fotos se reparten el ancho según
@@ -4272,12 +4278,18 @@ dialog.ix .ix-plate a { margin-left: .7em; color: inherit; white-space: nowrap; 
 /* En vertical estrecho el retrato cabe entero: el nombre escrito a mano no se recorta. */
 @media (max-width: 760px) {
   .hero-threshold-portrait, .hero-threshold-wink { object-fit: contain; object-position: center center; transform: none; }
+  .site-nav nav { min-width: 0; flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
   .site-nav nav>a, .site-nav nav>button, .signature small, .art-counter, .art-counter small, .art-material, .art-story-link, .menu-foot, .menu-foot a, .art-see-all { font-size: 12px !important; }
-  .site-nav nav > a.lang-switch { position: absolute; top: 74px; min-height: 32px; }
-  .site-nav nav > a.lang-switch[hreflang="en"] { left: 6%; }
-  .site-nav nav > a.lang-switch[hreflang="eu"] { left: calc(6% + 2rem); }
+  .site-nav nav > a.lang-switch { position: absolute; top: 74px; left: 6%; min-height: 32px; }
+  .site-nav nav > a.lang-switch ~ a.lang-switch { left: calc(6% + 2rem); }
   .index-filters { flex-wrap: wrap; }
   .art-see-all { display: block; margin: 8px 0 0; }
+}
+@media (max-width: 440px) {
+  .site-nav nav > button[data-quiet] { max-width: 4.75rem; white-space: normal; }
+}
+@media (min-width: 761px) and (max-width: 800px) {
+  header.site-nav nav { column-gap: 12px; }
 }
 .art-see-all { margin-left: 16px; letter-spacing: 0; text-decoration: underline; text-underline-offset: .25em; }
 .enc-doubts { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin: .35rem 0 .2rem; }
