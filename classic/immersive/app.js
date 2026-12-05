@@ -2139,7 +2139,8 @@
       lastTime: 0,
       frame: null,
       request: 0,
-      navigation: null
+      navigation: null,
+      lateral: null
     };
     const track = stage.closest('.art-scroll'), geometry = { top: 0, unit: 1, width: 0, height: 0 };
     track.style.setProperty('--journey-length', `${journey.total * 100}svh`);
@@ -3949,15 +3950,17 @@
       const pose = motion.pose, { entry, phase, progress: fraction } = pose;
       const base = entry.index, incoming = Math.min(base + 1, works.length - 1);
       const still = state.fit || reduced.matches;
-      const transition = !still && phase === 'transition' && fraction > 0;
+      const travelling = !still && phase === 'transition' && fraction > 0;
+      const lateral = travelling && motion.lateral === base;
+      const transition = travelling && !lateral;
       // Sin las dos pupilas a la vista no hay corte de ojos: ese paso se hace con el zoom genérico.
-      const mode = entry.mode === 'E' && !(eyeInFrame(base) && eyeInFrame(incoming)) ? 'Z' : entry.mode;
+      const mode = lateral ? 'H' : entry.mode === 'E' && !(eyeInFrame(base) && eyeInFrame(incoming)) ? 'Z' : entry.mode;
       const progress = smooth(fraction), eyeMatch = transition && mode === 'E';
-      stage.dataset.transition = still ? 'still' : phase === 'explore' ? 'explore' : !transition ? 'hold' : ({ E: 'eyes', H: 'horizontal', V: 'vertical', Z: 'zoom', P: 'puzzle' })[mode];
+      stage.dataset.transition = still ? 'still' : phase === 'explore' ? 'explore' : !travelling ? 'hold' : ({ E: 'eyes', H: 'horizontal', V: 'vertical', Z: 'zoom', P: 'puzzle' })[mode];
       stage.dataset.journeyPhase = phase;
       const isDustinToGameOver = transition && works[base]?.slug === 'dustin' && works[incoming]?.slug === 'game-over';
       const heroThreshold = $('[data-hero-threshold]', stage);
-      const visible = new Set(still ? [state.index] : transition ? [base, incoming] : [base]);
+      const visible = new Set(still ? [state.index] : travelling ? [base, incoming] : [base]);
       paintedScenes.forEach(index => {
         if (visible.has(index)) return;
         scenes[index].style.visibility = 'hidden'; scenes[index].style.willChange = images[index].style.willChange = 'auto';
@@ -3990,7 +3993,7 @@
         paintedScenes.add(index);
         const isTopOutgoing = isRockaToHugo || isTinCanPeel || isJamesToMario || isJaioTo13n || isRaraToAmor || isDustinToGameOver || isSistaToMulti || isMurrayToEzquerra;
         scene.style.visibility = 'visible'; scene.style.zIndex = isTopOutgoing ? (outgoing ? '2' : '1') : (outgoing ? '1' : '2');
-        scene.style.willChange = transition ? 'opacity,transform' : 'auto'; image.style.willChange = still ? 'auto' : 'transform';
+        scene.style.willChange = travelling ? 'opacity,transform' : 'auto'; image.style.willChange = still ? 'auto' : 'transform';
         scene.style.clipPath = 'inset(0)'; scene.style.opacity = '1'; scene.style.transform = 'translate3d(0px,0px,0)';
         scene.style.maskImage = scene.style.webkitMaskImage = 'none';
         image.style.filter = 'none'; scene.style.filter = 'none';
@@ -4008,7 +4011,14 @@
           if (image.getAttribute('src') !== nextSrc) image.src = nextSrc;
         }
         if (still) { image.style.transform = ''; return; }
-        if (!transition) {
+        if (lateral) {
+          const displacement = outgoing ? -progress : 1 - progress;
+          const x = Math.round(displacement * geometry.width);
+          const drift = -displacement * 2.4;
+          const zoom = 1.08 + Math.sin(Math.PI * progress) * 0.045;
+          scene.style.transform = `translate3d(${x}px,0,0)`;
+          image.style.transform = `translateX(${drift.toFixed(3)}%) scale(${zoom.toFixed(4)})`;
+        } else if (!transition) {
           const isBowie = works[index].slug === 'el-hombre-que-susurraba-a-las-estrellas';
           const isHero = index === 0;
           if (isBowie) {
@@ -5039,8 +5049,8 @@
         distance: still ? scrollY / Math.max(1, geometry.height) : pose.distance,
         depth: still ? 0 : depth,
         mode: still ? 'still' : mode,
-        phase: still ? 'scroll' : transition ? 'transition' : phase === 'explore' ? 'explore' : 'hold',
-        axisDirection: mode === 'H' ? entry.direction : 1,
+        phase: still ? 'scroll' : travelling ? 'transition' : phase === 'explore' ? 'explore' : 'hold',
+        axisDirection: mode === 'H' && !lateral ? entry.direction : 1,
         slug: activeSlug,
         gallery: true,
         resting: stage.classList.contains('is-resting'),
@@ -5055,7 +5065,7 @@
       caption.style.opacity = '1';
       caption.style.transform = '';
       // Attenuate reading controls down to a minimum of 35% opacity while moving, recovering to 100% at rest.
-      const veil = transition ? Math.sin(fraction * Math.PI) : phase === 'explore' ? Math.sin(pose.explore * Math.PI) * .5 : 0;
+      const veil = travelling ? Math.sin(fraction * Math.PI) : phase === 'explore' ? Math.sin(pose.explore * Math.PI) * .5 : 0;
       stage.style.setProperty('--camera-veil', (veil * .65).toFixed(4));
       if (still) restCamera();
       const cue = $('[data-journey-cue]', stage);
@@ -5107,7 +5117,7 @@
       } else {
         cue.textContent = still ? 'Desplázate para recorrer ↕' : !transition ? phase === 'explore' ? 'Explora la superficie ↓' : 'Una pausa para mirar · sigue ↓' : isAjenjoPhoto ? 'Dispara y revela la foto ↓' : isRaraToAmor ? 'El azogue se disuelve · sigue ↓' : isTinCanPeelOuter ? 'Abre la lata de conserva · sigue ↓' : isJamesToMario ? 'La cantera de pizarra se quiebra · sigue ↓' : isJaioTo13n ? 'Deshilachar las costuras · sigue ↓' : isBowieToOlinga ? 'Refracción de estrella · sigue ↓' : isSeriesPortal ? 'Atravesando portal de serie ↓' : ({ E: 'Entra en la mirada ↓', H: 'Atravesar · sigue bajando ↓', V: 'Déjate llevar ↓', Z: (transition && works[base]?.slug === 'hugo-box') ? 'Entra en la lente rosa ↓' : 'Acércate ↓', P: 'Mezclar y volver a unir ↓' })[mode];
       }
-      stage.classList.toggle('is-travelling', transition);
+      stage.classList.toggle('is-travelling', travelling);
       const holdProgress = still ? 0 : phase === 'hold' ? smooth(clamp((pose.distance - entry.start) / Math.max(0.01, entry.hold), 0, 1)) : 1;
       stage.style.setProperty('--hold-progress', holdProgress.toFixed(4));
       stage.style.setProperty('--progress', (pose.distance / journey.total * (works.length - 1) * 100).toFixed(3) + '%');
@@ -5116,7 +5126,7 @@
         const prox = still ? (bi === state.index ? 1 : 0) : Math.exp(-Math.pow(bi - pose.position, 2) / 1.35);
         b.style.setProperty('--index-proximity', prox.toFixed(3));
       });
-      tieReveal?.refresh(!still && !transition && base === state.index);
+      tieReveal?.refresh(!still && !travelling && base === state.index);
       checkMilestone(pose.distance / Math.max(1, journey.total));
     }
     function measure() {
@@ -5153,10 +5163,17 @@
     // Solo tras un gesto de quien visita (rueda, dedo, teclas o soltar la barra): un scroll por script
     // (enlace directo, pruebas, el propio asentarse) no lo dispara. El puzle se puede dejar a medias a propósito.
     var SCROLL_SETTLE_MS = 420, SCROLL_GESTURE_MS = 4000, scrollSettleTimer = null, scrollPointerHeld = false, scrollGestureAt = -Infinity;
-    const markScrollGesture = () => { scrollGestureAt = performance.now(); };
+    const markScrollGesture = event => {
+      if (event.isTrusted && !event.ctrlKey && !event.metaKey) scrollGestureAt = performance.now();
+    };
     for (const type of ['wheel', 'touchmove', 'touchend', 'keydown']) addEventListener(type, markScrollGesture, { passive: true });
     addEventListener('pointerdown', () => { scrollPointerHeld = true; clearTimeout(scrollSettleTimer); }, { passive: true });
-    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { if (!scrollPointerHeld) return; scrollPointerHeld = false; markScrollGesture(); armScrollSettle(); }, { passive: true });
+    for (const type of ['pointerup', 'pointercancel']) addEventListener(type, event => {
+      if (!scrollPointerHeld) return;
+      scrollPointerHeld = false;
+      markScrollGesture(event);
+      armScrollSettle();
+    }, { passive: true });
     function armScrollSettle() {
       clearTimeout(scrollSettleTimer);
       scrollSettleTimer = setTimeout(settleScroll, SCROLL_SETTLE_MS || 420);
@@ -5249,7 +5266,9 @@
         if (away) seasonHome = 0;
         seasonNav.classList.toggle('is-away', away);
       }
-      if (motion.navigation !== null && Math.abs(position - motion.navigation) < .002) motion.navigation = null;
+      if (motion.navigation !== null && Math.abs(position - motion.navigation) < .002 && pose.phase !== 'transition') {
+        motion.navigation = null;
+      }
       if (Math.abs(pose.distance - motion.pose.distance) > .0004) {
         const pixels = motion.current * geometry.unit;
         const instSkew = ((pixels - lastScrollPixels) / Math.max(0.5, dt)) * 0.032;
@@ -5268,9 +5287,13 @@
       render();
       ensureImage(Math.floor(position));
       ensureImage(Math.ceil(position));
-      if (motion.current !== motion.target) {
+      // Si el último paso cae justo en el destino, falta el fotograma que deja la cámara en reposo.
+      if (motion.current !== motion.target || motion.lastTime > 0) {
         motion.frame = requestAnimationFrame(stepMotion);
-      } else armDwell();
+      } else {
+        if (motion.navigation === null) motion.lateral = null;
+        armDwell();
+      }
     }
     function scheduleScroll() { syncScroll(); }
     function moveTo(index, smooth = false) {
@@ -5292,44 +5315,81 @@
       restCamera();
       motion.request++;
       motion.navigation = null;
+      motion.lateral = null;
       if (motion.frame !== null) cancelAnimationFrame(motion.frame);
       motion.frame = null;
       motion.current = motion.target;
       render();
     }
-    function change(next) {
+    function change(next, lateral = null) {
       if (document.querySelector('dialog[open]') || next < 0 || next >= works.length) return;
       leaveFit(); resetPan(); metadata();
       motion.navigation = next;
+      motion.lateral = lateral;
       // Nearby controls use the browser's smooth scroll; catalogue jumps go directly there.
       moveTo(next, Math.abs(next - motion.position) <= 2);
     }
     addEventListener('scroll', scheduleScroll, { passive: true });
-    // Preserve native inertia, browser zoom, touch scrolling and scroll-bar navigation.
-    const interruptNavigation = () => { motion.navigation = null; };
-    addEventListener('wheel', e => {
-      interruptNavigation();
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 4) {
-        window.scrollBy({ top: e.deltaX, behavior: 'auto' });
+
+    const canTurnPage = target => target instanceof Element && stage.contains(target) &&
+      !target.closest('input,textarea,select,nav,dialog,.art-bottom,.art-index,[data-tie-reveal],[contenteditable=true]') &&
+      !document.querySelector('dialog[open]') && !document.body.classList.contains('is-lens');
+    function turnPage(direction) {
+      if (heroThresholdEl && !state.fit && motion.pose.distance < 0.28) {
+        if (direction > 0) enterGallery();
+        return;
       }
-    }, { passive: true });
-    // Deslizar el dedo de lado pasa de obra como ← y →: hacia la izquierda, la siguiente.
-    // Solo un dedo, un gesto claramente horizontal y corto; el vertical sigue siendo scroll nativo
-    // (la escena lleva touch-action: pan-y). Con la lupa o un diálogo abierto, el dedo es suyo.
+      const current = motion.navigation ?? motion.desired;
+      const next = direction > 0 ? Math.floor(current) + 1 : Math.ceil(current) - 1;
+      change(next, direction > 0 ? next - 1 : next);
+    }
+
+    // Consume solo los barridos horizontales. La cola de inercia no cuenta como otro gesto.
+    const WHEEL_GAP = 190, WHEEL_THRESHOLD = 44;
+    let wheelAt = -Infinity, wheelDistance = 0, wheelTurned = false;
+    addEventListener('wheel', event => {
+      if (event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (!canTurnPage(event.target) || Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.25) {
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) motion.navigation = null;
+        return;
+      }
+      const now = event.timeStamp;
+      if (now - wheelAt > WHEEL_GAP) {
+        wheelDistance = 0;
+        wheelTurned = motion.navigation !== null && motion.lateral !== null;
+      }
+      wheelAt = now;
+      if (event.cancelable) event.preventDefault();
+      if (wheelTurned) return;
+      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? geometry.width : 1;
+      wheelDistance += event.deltaX * units;
+      if (Math.abs(wheelDistance) >= WHEEL_THRESHOLD) {
+        wheelTurned = true;
+        turnPage(Math.sign(wheelDistance));
+      }
+    }, { passive: false });
+
+    // En táctil, arrastrar la obra a la izquierda trae la siguiente desde la derecha.
     let swipe = null;
-    addEventListener('touchstart', e => {
-      interruptNavigation();
-      swipe = e.touches?.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now() } : null;
+    addEventListener('touchstart', event => {
+      const touch = event.touches?.[0];
+      swipe = touch && event.touches.length === 1 && canTurnPage(event.target)
+        ? { x: touch.clientX, y: touch.clientY } : null;
     }, { passive: true });
-    addEventListener('touchmove', e => { if (swipe && e.touches?.length !== 1) swipe = null; }, { passive: true });
-    addEventListener('touchend', e => {
-      const from = swipe, end = e.changedTouches?.[0];
+    addEventListener('touchmove', event => {
+      if (!swipe) return;
+      const touch = event.touches?.[0];
+      if (!touch || event.touches.length !== 1) { swipe = null; return; }
+      const dx = Math.abs(touch.clientX - swipe.x), dy = Math.abs(touch.clientY - swipe.y);
+      if (dy > 16 && dy >= dx) { swipe = null; motion.navigation = null; }
+    }, { passive: true });
+    addEventListener('touchend', event => {
+      const from = swipe, end = event.changedTouches?.[0];
       swipe = null;
-      if (!from || !end || !stage.contains(e.target) || e.target.closest?.('input,textarea,select,[contenteditable=true]')) return;
-      if (document.querySelector('dialog[open]') || document.body.classList.contains('is-lens')) return;
+      if (!from || !end || !canTurnPage(event.target)) return;
       const dx = end.clientX - from.x, dy = end.clientY - from.y;
-      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.6 || performance.now() - from.t > 800) return;
-      $(dx < 0 ? '[data-next]' : '[data-prev]', stage)?.click();
+      if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+      turnPage(dx < 0 ? 1 : -1);
     }, { passive: true });
     addEventListener('touchcancel', () => { swipe = null; }, { passive: true });
     $$('[data-select]', stage).forEach(b => b.addEventListener('click', () => change(Number(b.dataset.select))));
