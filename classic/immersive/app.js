@@ -6,6 +6,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const gloveCursor = () => document.body.classList.contains('has-glove-cursor');
   // Responsive artwork variants — mirrors RESPONSIVE_WIDTHS in tools/build_immersive_site.py.
   // Every "-view.webp" (1800px, q88) has "-w{N}.webp|avif" siblings; the q88 view is kept for
   // the enlarged fit view. The choice is container size × DPR (≤ 2), cover-aware.
@@ -100,10 +101,10 @@
   const effectsKey = 'naroa-effects';
   let effectsPreference = null;
   try { effectsPreference = localStorage.getItem(effectsKey); } catch {}
-  // La preferencia «Activar/Pausar efectos» vale para toda la web: también gobierna la galería de encargos.
+  // La galería y Encargos arrancan con efectos y comparten la preferencia del visitante.
   const effectsPage = galleryPage || !!$('[data-commission-horizontal]');
   const reduced = {
-    get matches() { return effectsPage && effectsPreference === 'on' ? false : effectsPage && effectsPreference === 'off' ? true : systemMotion.matches; },
+    get matches() { return effectsPage ? effectsPreference === 'off' : systemMotion.matches; },
     addEventListener(type, listener) { if (type === 'change') motionListeners.add(listener); }
   };
   function paintEffects() {
@@ -405,7 +406,7 @@
   // Salpicadura táctil de pan de oro en pointerdown (tactilidad física de pincel)
   document.addEventListener('pointerdown', e => {
     // Con «reducir movimiento» la hoja quita la animación (app.css): sin animationend la salpicadura se quedaría fija.
-    if (e.pointerType === 'touch' || systemMotion.matches && !document.documentElement.classList.contains('motion-opt-in')) return;
+    if (gloveCursor() || e.pointerType === 'touch' || systemMotion.matches && !document.documentElement.classList.contains('motion-opt-in')) return;
     const dab = document.createElement('div');
     dab.className = 'naroa-brush-touch';
     dab.style.left = `${e.clientX}px`;
@@ -2403,6 +2404,7 @@
     // Sobre el retrato de bienvenida el botón de escena entra en la galería: su nombre accesible lo dice.
     function nameTrigger() {
       const entering = !!heroThresholdEl && !state.fit && motion.pose.distance < 0.36;
+      document.body.classList.toggle('has-glove-cursor', !entering);
       const label = entering ? 'Entrar en la galería' : galleryTrigger.dataset.label || '';
       if (galleryTrigger.getAttribute('aria-label') === label) return;
       galleryTrigger.setAttribute('aria-label', label);
@@ -8949,7 +8951,7 @@
         // El humo es el puntero: al parar, el punto suelta un hilo fino que sube y se apaga antes de que la interfaz
         // se retire (CALM_MS). Va sin `feel`: no cuenta como gesto ni mueve el escenario. Con el dedo no hay punto
         // ni hilo.
-        const still = pointerIsSmoke && prevHover && prevX >= 0 ? now - prevT : -1;
+        const still = pointerIsSmoke && !gloveCursor() && prevHover && prevX >= 0 ? now - prevT : -1;
         if (still > 120 && still < WISP_MS) {
           const fade = 1 - still / WISP_MS;
           idleFrames = Math.min(idleFrames, 60);   // el bucle sigue dos segundos más: que el hilo se apague del todo y no quede un resto fijo
@@ -9067,7 +9069,7 @@
     const track = e => { prevX = e.clientX; prevY = e.clientY; prevT = e.timeStamp; prevId = e.pointerId; prevHover = e.pointerType === 'mouse' || e.pointerType === 'pen'; };
     // Sobre una superficie de lectura clara (la hoja de contacto) el humo, que se funde en «screen», borraría el texto:
     // ahí no se emite. Al salir se olvida la posición anterior para no soltar una ráfaga de golpe.
-    const fluidQuiet = e => !!e.target?.closest?.('[data-fluid-quiet]');
+    const fluidQuiet = e => (gloveCursor() && (e.pointerType === 'mouse' || e.pointerType === 'pen')) || !!e.target?.closest?.('[data-fluid-quiet]');
     addEventListener('pointermove', e => {
       if (reduced.matches) return;
       if (fluidQuiet(e)) { prevX = -1; return; }

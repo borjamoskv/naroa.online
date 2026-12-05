@@ -2,8 +2,8 @@
  * Suena la del mes en curso. Motor autónomo escrito desde cero: síntesis pura Web Audio, sin muestras ni red.
  * Electrónica cálida y alegre, de sintetizador analógico: arpegio en corcheas, bajo que rebota a la octava,
  * cuerdas de sintetizador, teclado eléctrico (melodía y acordes a contratiempo), trombones en el puente y una
- * caja de ritmos suave. Phaser lento, delays cruzados a tempo, un eco en tresillo y otro lejano; todo bombea
- * un poco con el bombo.
+ * caja seca y acordes de quinta saturados. Phaser lento y ecos cruzados a tempo, en tresillo y a distancia.
+ * Todo bombea un poco con el bombo.
  * El pulso respira con el scroll del visitante: 96 pulsos por minuto en reposo, entre 84 y 116 en marcha.
  * La melodía descansa en reposo y despierta cuando el visitante se mueve; con ella se abre el filtro general,
  * el bombo pasa a marcar los cuatro tiempos, el charles se abre y una voz espacial dobla las notas largas.
@@ -36,7 +36,7 @@
   // Nivel de los instrumentos antes de la cinta; cada pieza lo corrige con su `level` para que los doce meses suenen igual de fuerte.
   const BUS = 0.72;
   // Mezcla: pico de cada instrumento. Teclado, arpegio, bajo y cuerdas pasan por la cinta; la caja de ritmos va aparte.
-  const MIX = { keys: 0.19, arp: 0.29, bass: 0.06, pad: 0.088, kick: 0.33, hat: 0.34, clap: 0.8, power: 0.17, lead: 0.07, sweep: 1.2 };
+  const MIX = { keys: 0.19, arp: 0.29, bass: 0.06, pad: 0.088, kick: 0.33, hat: 0.34, snare: 0.62, power: 0.17, lead: 0.07, sweep: 1.2 };
   // Filtro general: entornado en reposo, se abre con el scroll del visitante.
   const FILTER_REST = 4000, FILTER_OPEN = 9500;
   const VOLUME_KEY = 'naroa-score-volume';
@@ -367,7 +367,7 @@
   // ── Estado ───────────────────────────────────────────────────────────────
   let ctx = null, bus = null, master = null, analyser = null, wow = null, noise = null, metal = null;
   // Instrumentos: teclado, arpegio y cuerdas (estos dos, en el espacio), caja de ritmos, filtro general y bombeo.
-  let keys = null, arp = null, pad = null, drums = null, hatTone = null, clapTone = null, silk = null, pump = null, filterAt = 0;
+  let keys = null, arp = null, pad = null, drums = null, hatTone = null, snareTone = null, silk = null, pump = null, filterAt = 0;
   let powerDrive = null;
   // Voz espacial y realimentación de los ecos cruzados [nodo, valor base].
   let lead = null, loops = [];
@@ -376,7 +376,7 @@
   let barIndex = 0, eighth = 0, nextTime = 0, passes = 0, rubatoPhase = 0;
   // Suena la pieza del mes en curso, según el reloj del visitante.
   let piece = PIECES[new Date().getMonth()] || PIECES[3];
-  // En reposo suena sin melodía (intensidad < 0.35): arpegio, bajo, cuerdas, caja suave, delays y trombones.
+  // En reposo suena sin melodía (intensidad < 0.35): arpegio, bajo, cuerdas, caja, quintas y delays.
   // `intensity` es la que suena; `rest`, a la que vuelve; `presence`, a la que la lleva el scroll.
   let volume = 0.8, intensity = REST, rest = REST, presence = REST, wakeStamp = -Infinity;
   // Espacio: fuentes que rodean al oyente y giran con el scroll; paisaje del mes.
@@ -601,7 +601,7 @@
     arp = ctx.createGain(); pad = ctx.createGain();
     surround(arp, bus, 40, 0.05, 0.11, 0.9); surround(pad, bus, 180, 0.45, -0.02, 0.4);
 
-    // Ruido pardo para la palmada, el paisaje y el aire de sala (nunca ruido blanco).
+    // Ruido pardo para la bordonera de la caja, el paisaje y el aire de sala (nunca ruido blanco).
     noise = ctx.createBuffer(1, rate * 2, rate);
     const grain = noise.getChannelData(0);
     let brown = 0;
@@ -629,11 +629,11 @@
       const side = ctx.createStereoPanner(); side.pan.value = 0.3;
       hatTone.connect(side); side.connect(drums);
     } else hatTone.connect(drums);
-    // Palmada: ráfagas de ruido pardo en una banda media, con un poco de sala.
-    clapTone = ctx.createBiquadFilter();
-    clapTone.type = 'bandpass'; clapTone.frequency.value = 1500; clapTone.Q.value = 1.3;
-    const clapRoom = ctx.createGain(); clapRoom.gain.value = 0.3;
-    clapTone.connect(drums); clapTone.connect(clapRoom); clapRoom.connect(send);
+    // Caja seca, con la bordonera de ruido pardo al frente.
+    snareTone = ctx.createBiquadFilter();
+    snareTone.type = 'bandpass'; snareTone.frequency.value = 2300; snareTone.Q.value = 0.72;
+    snareTone.connect(drums);
+
     // Las quintas van a un amplificador saturado con el grave recortado y el agudo de un altavoz pequeño.
     powerDrive = ctx.createWaveShaper();
     powerDrive.curve = Float32Array.from(curve, (_, i) => Math.tanh(7.5 * (2 * i / (curve.length - 1) - 1)));
@@ -1024,16 +1024,16 @@
     lastThrum = { freq, until: when + seconds };
     const vel = clamp(velocity, 0.05, 1);
     const tone = ctx.createBiquadFilter(), amp = ctx.createGain();
-    tone.type = 'lowpass'; tone.Q.value = 2.4;
-    tone.frequency.setValueAtTime(Math.min(1400, 220 + 900 * vel), when);
-    tone.frequency.setTargetAtTime(freq * 3 + 90, when, 0.09);
+    tone.type = 'lowpass'; tone.Q.value = 1.7;
+    tone.frequency.setValueAtTime(Math.min(1900, 280 + 1350 * vel), when);
+    tone.frequency.setTargetAtTime(freq * 3.5 + 115, when, 0.075);
     const peak = vel * MIX.bass;
     amp.gain.setValueAtTime(0, when);
     amp.gain.linearRampToValueAtTime(peak, when + 0.006);
     amp.gain.setTargetAtTime(peak * 0.75, when + 0.006, 0.12);
     amp.gain.setTargetAtTime(0, when + seconds, 0.035);
     const end = when + seconds + 0.25;
-    const oscs = [['sawtooth', 0.5], ['sine', 0.6]].map(([type, level]) => {
+    const oscs = [['sawtooth', 0.66], ['sine', 0.56]].map(([type, level]) => {
       const osc = ctx.createOscillator(), part = ctx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(from, when);
@@ -1117,20 +1117,28 @@
     src.start(when, rand(0, 0.1)); src.stop(when + ring + 0.02);
     src.onended = () => { try { amp.disconnect(); } catch {} };
   }
-  // Palmada: dos chasquidos muy seguidos y un tercero que deja cola.
-  function clap(when, level) {
-    [0, 0.012, 0.025].forEach((lag, i) => {
-      const src = ctx.createBufferSource(), amp = ctx.createGain(), at = when + lag, ring = i < 2 ? 0.014 : 0.15;
-      src.buffer = noise;
-      amp.gain.setValueAtTime(0, at);
-      amp.gain.linearRampToValueAtTime(MIX.clap * level * (i < 2 ? 0.7 : 1), at + 0.002);
-      amp.gain.exponentialRampToValueAtTime(0.0001, at + ring);
-      src.connect(amp); amp.connect(clapTone);
-      src.start(at, rand(0, 1.7)); src.stop(at + ring + 0.02);
-      src.onended = () => { try { amp.disconnect(); } catch {} };
-    });
+  // Una membrana breve debajo de la bordonera: golpe seco en el dos y el cuatro.
+  function snare(when, level) {
+    const wire = ctx.createBufferSource(), wireAmp = ctx.createGain();
+    wire.buffer = noise;
+    wireAmp.gain.setValueAtTime(0, when);
+    wireAmp.gain.linearRampToValueAtTime(MIX.snare * level, when + 0.002);
+    wireAmp.gain.exponentialRampToValueAtTime(0.0001, when + 0.08);
+    wire.connect(wireAmp); wireAmp.connect(snareTone);
+    wire.start(when, rand(0, 1.7)); wire.stop(when + 0.09);
+    wire.onended = () => { try { wireAmp.disconnect(); } catch {} };
+    const skin = ctx.createOscillator(), skinAmp = ctx.createGain();
+    skin.type = 'triangle';
+    skin.frequency.setValueAtTime(185, when);
+    skin.frequency.exponentialRampToValueAtTime(133, when + 0.058);
+    skinAmp.gain.setValueAtTime(0, when);
+    skinAmp.gain.linearRampToValueAtTime(0.17 * level, when + 0.002);
+    skinAmp.gain.exponentialRampToValueAtTime(0.0001, when + 0.073);
+    skin.connect(skinAmp); skinAmp.connect(drums);
+    skin.start(when); skin.stop(when + 0.08);
+    skin.onended = () => { try { skinAmp.disconnect(); } catch {} };
   }
-  // El compás de la caja: bombo en los tiempos 1 y 3, palmada en el 2 y el 4 y charles a contratiempo. Con el
+  // El compás: bombo en los tiempos 1 y 3, caja en el 2 y el 4 y charles a contratiempo. Con el
   // scroll el bombo marca los cuatro tiempos, el charles a contratiempo se abre y entre corchea y corchea asoma
   // otro, cerrado. En los compases suaves, solo el primer bombo y el charles; en el acorde final y en el compás
   // de silencio, nada.
@@ -1140,12 +1148,12 @@
     const open = soft ? 0 : clamp((drive - 0.4) / 0.4, 0, 1);
     if (open > 0) hat(when + step * 0.5, 0.3 * open * rand(0.8, 1.1));
     if (eighth % 2) {
-      hat(when, level * (0.5 + 0.5 * drive) * (eighth % 4 === 3 ? 1 : 0.8) * rand(0.85, 1.05), open > 0 && eighth === 7 && bar.breathe ? 0.35 : 0.09 + 0.15 * open);
+      hat(when, level * (0.5 + 0.5 * drive) * (eighth % 4 === 3 ? 1 : 0.8) * rand(0.85, 1.05), open > 0 && eighth === 7 && bar.breathe ? 0.28 : 0.075 + 0.1 * open);
       return;
     }
     const strong = eighth % 4 === 0;
     if (strong ? !soft || eighth === 0 : !soft && drive > 0.2) kick(when, level * (strong ? 0.8 + 0.2 * drive : 0.5 + 0.5 * drive), drive);
-    if (!strong && !soft) clap(when, 0.45 + 0.55 * drive);
+    if (!strong && !soft) snare(when, 0.72 + 0.28 * drive);
   }
   // Barrido: un soplo de ruido pardo que sube de tono en la segunda mitad del compás que cierra cada frase.
   // Sale por el arpegio, así que da la vuelta alrededor del oyente con él.
@@ -1260,7 +1268,16 @@
         if (root != null && !bar.final) swell(bar, when, step * 8, (bar.soft ? 0.7 : 1) * (0.85 + 0.15 * drive));
       }
     }
-    if (root != null) { groove(bar, when, drive, step); bassline(bar, root, when, step, drive, hush); }
+    if (root != null) {
+      groove(bar, when, drive, step);
+      bassline(bar, root, when, step, drive, hush);
+      const strong = eighth === 0 || eighth === 4;
+      const upbeat = drive >= 0.24 && (eighth === 3 || (eighth === 7 && !bar.breathe));
+      const fast = drive >= 0.62 && (eighth % 2 === 0 || !bar.breathe);
+      if (!bar.final && (barIndex < INTRO_BARS ? strong : !bar.soft && (strong || upbeat || fast))) {
+        downstroke(bar, when, step, (strong ? 1 : 0.63) * hush, drive);
+      }
+    }
     // Acordes a contratiempo (3 + 3 + 2 con el bajo): en A, en el puente y en la vuelta; «A en eco» los calla.
     if (root != null && !bar.soft && !bar.final && !bar.thin && (eighth === 3 || eighth === 6)) comp(bar, when, (0.3 + 0.12 * drive) * hush * (singing ? 0.7 : 1));
     if (bar.breathe && !bar.soft && eighth === 4) sweep(when, step * 4, 0.55 + 0.45 * drive);
@@ -1271,7 +1288,7 @@
       // Cuando la melodía canta, el arpegio cede un poco para dejarla oír.
       // El arpegio salta de octava: las corcheas a contratiempo suenan una octava más arriba y algo más suaves.
       const high = eighth % 2 === 1;
-      const [at, vel] = human(when, (high ? 0.52 : 0.62) * (piece.accent || LH_ACCENT)[eighth] * hush * phrase * (singing ? 0.86 : 1) * rand(0.9, 1.08));
+      const [at, vel] = human(when, (high ? 0.52 : 0.62) * (piece.accent || LH_ACCENT)[eighth] * hush * phrase * (singing ? 0.86 : 1) * (1 - 0.18 * drive) * rand(0.9, 1.08));
       pluck(left, at, vel, pedal, high ? 24 : 12);
     }
     if (singing) {

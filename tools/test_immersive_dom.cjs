@@ -10,7 +10,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 // One original piece per month, titled with the Basque name of the month.
 const MONTH_TITLES = ['Urtarrila', 'Otsaila', 'Martxoa', 'Apirila', 'Maiatza', 'Ekaina', 'Uztaila', 'Abuztua', 'Iraila', 'Urria', 'Azaroa', 'Abendua'];
 
-function create(route = '/', reduce = false, viewport = { width: 1024, height: 768 }, audio = null, effects = null, storageDenied = false, blogFetch = null, soundSettings = {}) {
+// Still-gallery scenarios simulate a saved pause. Pass null to exercise a first visit.
+function create(route = '/', reduce = false, viewport = { width: 1024, height: 768 }, audio = null, effects = reduce ? 'off' : null, storageDenied = false, blogFetch = null, soundSettings = {}) {
   const file = path.join(output, route, 'index.html');
   let time = 0, id = 0;
   const observers = [];
@@ -537,18 +538,21 @@ async function eyeMatch(ui, base, points) {
   assert.equal(reduced.find('[data-kinetic-title]').textContent, '');
   assert.equal(reduced.find('[data-art-copy]').style.opacity, '1'); reduced.dom.window.close();
 
-  const effectsUI = create('/', true); await effectsUI.flush();
-  assert.equal(effectsUI.find('[data-effects]').textContent, 'Activar efectos');
-  assert.equal(effectsUI.find('[data-effects]').getAttribute('aria-pressed'), 'false');
-  effectsUI.click('[data-effects]'); await effectsUI.flush();
+  const effectsUI = create('/', true, undefined, null, null); await effectsUI.flush();
+  assert.equal(effectsUI.find('[data-effects]').textContent, 'Pausar efectos');
+  assert.equal(effectsUI.find('[data-effects]').getAttribute('aria-pressed'), 'true');
   assert.equal(effectsUI.w.matchMedia('(prefers-reduced-motion: reduce)').matches, true, 'The visitor’s system preference is not modified');
-  assert.equal(effectsUI.w.localStorage.getItem('naroa-effects'), 'on');
+  assert.equal(effectsUI.w.localStorage.getItem('naroa-effects'), null, 'The default is not recorded as a choice');
   assert.ok(effectsUI.document.documentElement.classList.contains('motion-opt-in'));
   effectsUI.scroll(1.5); await effectsUI.flush();
-  assert.equal(effectsUI.find('[data-gallery]').dataset.transition, 'horizontal', 'Explicit opt-in enables the complete camera score even under system reduction');
+  assert.equal(effectsUI.find('[data-gallery]').dataset.transition, 'horizontal', 'The complete camera score starts by default even under system reduction');
   effectsUI.click('[data-effects]'); await effectsUI.flush();
   assert.equal(effectsUI.find('[data-gallery]').dataset.transition, 'still');
   assert.equal(effectsUI.w.localStorage.getItem('naroa-effects'), 'off');
+  assert.equal(effectsUI.find('[data-effects]').textContent, 'Activar efectos');
+  assert.equal(effectsUI.find('[data-effects]').getAttribute('aria-pressed'), 'false');
+  effectsUI.click('[data-effects]'); await effectsUI.flush();
+  assert.equal(effectsUI.w.localStorage.getItem('naroa-effects'), 'on');
   effectsUI.dom.window.close();
   const savedEffects = create('/obra/custom-jaio/', true, { width: 390, height: 844 }, null, 'on'); await savedEffects.flush();
   assert.equal(savedEffects.find('[data-effects]').textContent, 'Pausar efectos');
@@ -559,8 +563,10 @@ async function eyeMatch(ui, base, points) {
   savedPause.scroll(.5); await savedPause.flush();
   assert.equal(savedPause.find('[data-gallery]').dataset.transition, 'still', 'An explicit pause also works without system reduction'); savedPause.dom.window.close();
   const privateEffects = create('/', true, { width: 1024, height: 768 }, null, null, true); await privateEffects.flush();
-  privateEffects.click('[data-effects]'); privateEffects.scroll(.5); await privateEffects.flush();
-  assert.equal(privateEffects.find('[data-gallery]').dataset.transition, 'eyes', 'Storage restrictions do not prevent activation'); privateEffects.dom.window.close();
+  privateEffects.scroll(.5); await privateEffects.flush();
+  assert.equal(privateEffects.find('[data-gallery]').dataset.transition, 'eyes', 'Effects start on even when storage is unavailable');
+  privateEffects.click('[data-effects]'); await privateEffects.flush();
+  assert.equal(privateEffects.find('[data-gallery]').dataset.transition, 'still', 'Storage restrictions do not prevent pausing'); privateEffects.dom.window.close();
   const unchangedArtist = create('/sobre-mi/', true, { width: 1024, height: 768 }, null, 'on'); await unchangedArtist.flush();
   assert.equal(unchangedArtist.find('[data-effects]'), null);
   assert.equal(unchangedArtist.document.documentElement.classList.contains('motion-opt-in'), false, 'The gallery override does not alter the artist page'); unchangedArtist.dom.window.close();
