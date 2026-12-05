@@ -36,7 +36,7 @@
   // Nivel de los instrumentos antes de la cinta; cada pieza lo corrige con su `level` para que los doce meses suenen igual de fuerte.
   const BUS = 0.72;
   // Mezcla: pico de cada instrumento. Teclado, arpegio, bajo y cuerdas pasan por la cinta; la caja de ritmos va aparte.
-  const MIX = { keys: 0.19, arp: 0.29, bass: 0.06, pad: 0.088, kick: 0.33, hat: 0.34, clap: 0.8, lead: 0.07, sweep: 1.2 };
+  const MIX = { keys: 0.19, arp: 0.29, bass: 0.06, pad: 0.088, kick: 0.33, hat: 0.34, clap: 0.8, power: 0.17, lead: 0.07, sweep: 1.2 };
   // Filtro general: entornado en reposo, se abre con el scroll del visitante.
   const FILTER_REST = 4000, FILTER_OPEN = 9500;
   const VOLUME_KEY = 'naroa-score-volume';
@@ -368,6 +368,7 @@
   let ctx = null, bus = null, master = null, analyser = null, wow = null, noise = null, metal = null;
   // Instrumentos: teclado, arpegio y cuerdas (estos dos, en el espacio), caja de ritmos, filtro general y bombeo.
   let keys = null, arp = null, pad = null, drums = null, hatTone = null, clapTone = null, silk = null, pump = null, filterAt = 0;
+  let powerDrive = null;
   // Voz espacial y realimentación de los ecos cruzados [nodo, valor base].
   let lead = null, loops = [];
   let wrap = null, walls = null, wrapAt = -1;
@@ -633,6 +634,15 @@
     clapTone.type = 'bandpass'; clapTone.frequency.value = 1500; clapTone.Q.value = 1.3;
     const clapRoom = ctx.createGain(); clapRoom.gain.value = 0.3;
     clapTone.connect(drums); clapTone.connect(clapRoom); clapRoom.connect(send);
+    // Las quintas van a un amplificador saturado con el grave recortado y el agudo de un altavoz pequeño.
+    powerDrive = ctx.createWaveShaper();
+    powerDrive.curve = Float32Array.from(curve, (_, i) => Math.tanh(7.5 * (2 * i / (curve.length - 1) - 1)));
+    powerDrive.oversample = '2x';
+    const powerHighpass = ctx.createBiquadFilter(), powerLowpass = ctx.createBiquadFilter(), powerLevel = ctx.createGain();
+    powerHighpass.type = 'highpass'; powerHighpass.frequency.value = 165; powerHighpass.Q.value = 0.6;
+    powerLowpass.type = 'lowpass'; powerLowpass.frequency.value = 3550; powerLowpass.Q.value = 0.65;
+    powerLevel.gain.value = MIX.power;
+    powerDrive.connect(powerHighpass); powerHighpass.connect(powerLowpass); powerLowpass.connect(powerLevel); powerLevel.connect(drums);
     const air = ctx.createBufferSource(), airTone = ctx.createBiquadFilter(), airGain = ctx.createGain();
     air.buffer = noise; air.loop = true;
     airTone.type = 'lowpass'; airTone.frequency.value = 480;
@@ -927,6 +937,28 @@
   // Acordes a contratiempo: el teclado da el acorde en dos golpes cortos por compás, rasgueado de abajo arriba.
   function comp(bar, when, level) {
     chordOf(bar).forEach((note, i) => strike(note - piece.transpose, when + i * rand(0.005, 0.011), level * rand(0.9, 1.06), 0.3, true));
+  }
+
+  // Un golpe de púa abre dos notas. Se prefiere una quinta que ya esté en la armonía del compás;
+  // si el acorde no contiene una quinta justa, se dobla la nota a la octava.
+  function downstroke(bar, when, step, strength, drive) {
+    const chord = chordOf(bar), bass = (bar.lh[0] + piece.transpose + 120) % 12;
+    const roots = chord.filter(note => chord.some(other => (other - note + 12) % 12 === 7));
+    const root = roots.find(note => note % 12 === bass) ?? roots[0] ?? chord[0];
+    const midi = 48 + root % 12 - piece.transpose;
+    const end = when + step * (0.48 - 0.13 * drive);
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(0, when);
+    amp.gain.linearRampToValueAtTime(strength * (0.24 + 0.26 * drive), when + 0.004);
+    amp.gain.exponentialRampToValueAtTime(0.001, end);
+    amp.connect(powerDrive);
+    const voices = [midi, midi + (roots.length ? 7 : 12)].map((note, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth'; osc.frequency.value = hertz(note); osc.detune.value = i ? 3 : -2;
+      osc.connect(amp); osc.start(when + i * 0.005); osc.stop(end + 0.004);
+      return osc;
+    });
+    voices[0].onended = () => { try { amp.disconnect(); } catch {} };
   }
 
   // ── Voz espacial ─────────────────────────────────────────────────────────
@@ -1464,6 +1496,12 @@
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     get state() { return snapshot(); },
     get playing() { return playing; },
+    // Acento de la corbata: comparte el ampli y el acorde de la banda sonora.
+    tieAccent() {
+      const bar = piece.bars[barIndex];
+      if (!playing || silent || !volume || ctx?.state !== 'running' || bar.lh[0] == null) return;
+      downstroke(bar, ctx.currentTime + 0.008, 0.42, 0.95, 0.88);
+    },
     get analyser() { return analyser; }
   });
 })();
@@ -1590,8 +1628,8 @@
     resume = event => {
       // Los clics de scripts no dan permiso para sonar ni consumen el primer clic del visitante.
       if (!event.isTrusted || navigator.userActivation && !navigator.userActivation.isActive) return;
-      // Sonido y las entradas explícitas deciden en su propio click, una sola vez.
-      if (event.target instanceof Element && event.target.closest('[data-sound], [data-enter-gallery], [data-score-volume]')) return;
+      // La corbata solo acentúa la música que ya suena. El reproductor y las entradas gestionan su propio clic.
+      if (event.target instanceof Element && event.target.closest('[data-sound], [data-enter-gallery], [data-score-volume], [data-tie-reveal]')) return;
       cancelResume();
       chooseSound(true);
       turnOn();

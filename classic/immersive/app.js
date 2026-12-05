@@ -2398,6 +2398,7 @@
     galleryTrigger.setAttribute('aria-haspopup', 'dialog');
     galleryTrigger.setAttribute('aria-controls', 'work-gallery-dialog');
     $('.art-layers', stage).after(galleryTrigger);
+    let tieReveal = null;
     // Sobre el retrato de bienvenida el botón de escena entra en la galería: su nombre accesible lo dice.
     function nameTrigger() {
       const entering = !!heroThresholdEl && !state.fit && motion.pose.distance < 0.36;
@@ -3050,8 +3051,8 @@
     function dwellPhotos(i) {
       const p = works[i];
       // El retrato inaugural queda limpio; el puzzle, Can-dy Queen y el brazo de Julio Iglesias ya mueven su propia imagen;
-      // Game Over es una pantalla en negro que no debe moverse.
-      if (!p || p.photos.length < 2 || (i === 0 && heroThresholdEl) || p.interaction === 'puzzle' || p.slug === 'can-dy-queen' || p.slug === 'julio-iglesias-como-un-reloj-suizo' || p.slug === 'game-over') return null;
+      // Mario conserva la corbata a la vista para el revelado; Game Over es una pantalla en negro.
+      if (!p || p.photos.length < 2 || (i === 0 && heroThresholdEl) || p.interaction === 'puzzle' || p.slug === 'can-dy-queen' || p.slug === 'julio-iglesias-como-un-reloj-suizo' || p.slug === 'mario-moreno' || p.slug === 'game-over') return null;
       const first = Math.max(0, p.photos.findIndex(photo => photo.src === p.cover));
       return p.photos.map((_, k) => p.photos[(first + k) % p.photos.length]);
     }
@@ -5115,6 +5116,7 @@
         const prox = still ? (bi === state.index ? 1 : 0) : Math.exp(-Math.pow(bi - pose.position, 2) / 1.35);
         b.style.setProperty('--index-proximity', prox.toFixed(3));
       });
+      tieReveal?.refresh(!still && !transition && base === state.index);
       checkMilestone(pose.distance / Math.max(1, journey.total));
     }
     function measure() {
@@ -5684,6 +5686,130 @@
     });
     function quiet(value) { state.quiet = value; if (value) resetDwell(); render(); metadata(); (value ? $('[data-restore]', stage) : $('[data-quiet]')).focus(); }
     $('[data-quiet]').addEventListener('click', () => quiet(true)); $('[data-restore]', stage).addEventListener('click', () => quiet(false));
+    function imageBox(img, nw, nh) {
+      if (!img || !nw || !nh) return;
+      const rect = img.getBoundingClientRect(), style = getComputedStyle(img);
+      if (!rect.width || !rect.height) return;
+      const contain = style.objectFit === 'contain';
+      const scale = contain ? Math.min(rect.width / nw, rect.height / nh) : Math.max(rect.width / nw, rect.height / nh);
+      const [x, y] = contain ? [50, 50] : style.objectPosition.split(' ').map(value => parseFloat(value) || 50);
+      const width = nw * scale, height = nh * scale;
+      return { left: rect.left + (rect.width - width) * x / 100, top: rect.top + (rect.height - height) * y / 100, width, height };
+    }
+    function setupTieReveal() {
+      const index = works.findIndex(work => work.slug === 'mario-moreno');
+      const photo = catalogue.projects.find(work => work.slug === 'cantinflowers')?.photos[0];
+      if (index < 0 || !photo) return null;
+      const source = images[index];
+      const button = createGalleryElement('button', 'art-tie-button');
+      const hint = createGalleryElement('span', 'art-tie-label', 'Mantén la corbata');
+      button.type = 'button';
+      button.dataset.tieReveal = '';
+      button.hidden = true;
+      button.setAttribute('aria-label', 'Revelar Cantinflowers en la corbata');
+      button.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-controls', 'art-tie-reveal');
+      button.append(hint);
+      const reveal = createGalleryElement('div', 'art-tie-reveal');
+      const picture = createGalleryElement('div', 'art-tie-picture');
+      reveal.id = 'art-tie-reveal';
+      reveal.setAttribute('aria-hidden', 'true');
+      reveal.append(picture, createGalleryElement('span', 'art-tie-credit', 'Cantinflowers'));
+      stage.append(reveal, button);
+      Object.assign(picture.style, { width: `${photo.width}px`, height: `${photo.height}px` });
+
+      // Puntos normalizados en las dos fotografías completas, medidos sobre la corbata y los iris.
+      const tie = [.42, .645], marioEyes = [[.3183, .3259], [.4941, .3286]];
+      const flowerEyes = [[.3084, .369], [.4169, .3724]];
+      let stillFrame = false, press = null, hold = null, request = null, loading = null;
+
+      function close() {
+        clearTimeout(hold);
+        hold = press = request = null;
+        stage.classList.remove('is-tie-open');
+        button.setAttribute('aria-pressed', 'false');
+        reveal.setAttribute('aria-hidden', 'true');
+      }
+      function position() {
+        const box = imageBox(source, source.naturalWidth, source.naturalHeight);
+        if (!box) return false;
+        const stageBox = stage.getBoundingClientRect();
+        const point = ([x, y]) => [box.left - stageBox.left + box.width * x, box.top - stageBox.top + box.height * y];
+        const [x, y] = point(tie);
+        if (x < 24 || x > stageBox.width - 24 || y < 24 || y > stageBox.height - 24) return false;
+        stage.style.setProperty('--tie-x', `${x.toFixed(2)}px`);
+        stage.style.setProperty('--tie-y', `${y.toFixed(2)}px`);
+        // Una similitud sitúa los dos iris de Cantinflowers sobre los de Mario, sin deformar la obra.
+        const [[x1, y1], [x2, y2]] = marioEyes.map(point);
+        const [[u1, v1], [u2, v2]] = flowerEyes.map(([u, v]) => [u * photo.width, v * photo.height]);
+        const du = u2 - u1, dv = v2 - v1, length = du * du + dv * dv;
+        const a = ((x2 - x1) * du + (y2 - y1) * dv) / length;
+        const b = ((y2 - y1) * du - (x2 - x1) * dv) / length;
+        picture.style.transform = `matrix(${a},${b},${-b},${a},${x1 - a * u1 + b * v1},${y1 - b * u1 - a * v1})`;
+        return true;
+      }
+      function refresh(frame = stillFrame) {
+        stillFrame = frame;
+        const available = frame && state.index === index && !state.quiet &&
+          !document.body.classList.contains('is-lens') && !document.querySelector('dialog[open]') && position();
+        button.hidden = !available;
+        if (!available && (press || request)) close();
+        return available;
+      }
+      function prepare() {
+        if (!loading) {
+          const box = { width: stage.clientWidth * 1.5, height: stage.clientHeight };
+          const src = artSrc(photo.src, box, photo.width / photo.height);
+          loading = loadImageAsync(src).catch(() => loadImageAsync(photo.src).catch(() => null)).then(image => {
+            if (!image) loading = null;
+            return image?.src;
+          });
+        }
+        return loading;
+      }
+      async function open() {
+        if (!refresh()) return;
+        const pending = request = {};
+        const src = await prepare();
+        if (request !== pending || !refresh()) return;
+        if (!src) { close(); return; }
+        picture.style.backgroundImage = `url("${src}")`;
+        stage.classList.add('is-tie-open');
+        button.setAttribute('aria-pressed', 'true');
+        reveal.setAttribute('aria-hidden', 'false');
+        soundscape?.score?.tieAccent?.();
+      }
+
+      button.addEventListener('pointerenter', prepare);
+      button.addEventListener('focus', prepare);
+      button.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || event.isPrimary === false || !refresh()) return;
+        close();
+        press = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        button.setPointerCapture?.(event.pointerId);
+        prepare();
+        hold = setTimeout(open, 270);
+      });
+      button.addEventListener('pointermove', event => {
+        if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 16) close();
+      });
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        button.addEventListener(type, event => { if (press?.id === event.pointerId) close(); });
+      }
+      button.addEventListener('click', event => {
+        if (event.detail === 0) { if (request) close(); else open(); }
+      });
+      button.addEventListener('blur', () => { if (request && !press) close(); });
+      addEventListener('keydown', event => {
+        if (event.key === 'Escape' && (press || request)) close();
+      });
+      for (const type of ['blur', 'scroll', 'resize']) {
+        addEventListener(type, () => { if (press || request) close(); }, { passive: true });
+      }
+      document.addEventListener('visibilitychange', () => { if (document.hidden && (press || request)) close(); });
+      source.addEventListener('load', () => refresh());
+      return { refresh };
+    }
     // Lupa de macro (INV_MACRO_LENS): una lente sobre el original a resolución completa; la obra
     // entera sigue a la vista detrás. Pulsar «Lupa» o mantener el dedo/ratón 0,45 s; Esc o soltar la cierra.
     {
@@ -5732,16 +5858,6 @@
       restorerGuide?.style.setProperty('--restorer-hold', `${HOLD_MS}ms`);
       const beforeGallery = () => heroThresholdEl && !state.fit && motion.pose.distance < 0.36;
       const lensPhase = () => ['hold', 'explore', 'still'].includes(stage.dataset.transition);
-      function imageBox(img, nw, nh) {
-        if (!img || !nw || !nh) return;
-        const rect = img.getBoundingClientRect(), style = getComputedStyle(img);
-        if (!rect.width || !rect.height) return;
-        const contain = style.objectFit === 'contain';
-        const scale = contain ? Math.min(rect.width / nw, rect.height / nh) : Math.max(rect.width / nw, rect.height / nh);
-        const [x, y] = contain ? [50, 50] : style.objectPosition.split(' ').map(value => parseFloat(value) || 50);
-        const width = nw * scale, height = nh * scale;
-        return { left: rect.left + (rect.width - width) * x / 100, top: rect.top + (rect.height - height) * y / 100, width, height };
-      }
       function clearRestorer() {
         if (!galleryTrigger.classList.contains('is-restorer-pointer')) return;
         clearTimeout(restorerTimer);
@@ -5847,7 +5963,7 @@
         if (e.isPrimary === false) { cancelRestorerPress(true); return; }
         if (e.button > 0) return;
         cancelRestorerPress(); clearRestorer(); restorerDragged = false;
-        if (on || !stage.contains(e.target) || e.target.closest('input,nav,dialog,.art-bottom button,.art-bottom a,.site-nav')) return;
+        if (on || !stage.contains(e.target) || e.target.closest('input,nav,dialog,.art-bottom button,.art-bottom a,.site-nav,[data-tie-reveal]')) return;
         px = e.clientX; py = e.clientY; const x0 = px, y0 = py;
         if (restorerGuide && e.target === galleryTrigger && canGuide()) {
           restorerPress = { id: e.pointerId, x: x0, y: y0 };
@@ -5955,6 +6071,7 @@
     addEventListener('pageshow', scheduleScroll, { passive: true });
     $$('dialog').forEach(dialog => dialog.addEventListener('close', scheduleScroll));
     gallery = { pause, inspect, has: slug => works.some(w => w.slug === slug), select: slug => change(works.findIndex(w => w.slug === slug)) };
+    tieReveal = setupTieReveal();
     measure(); metadata(); render(); moveTo(state.index);
     if (location.hash === '#fotos') openWorkGallery(galleryTrigger);
     addEventListener('hashchange', () => {
