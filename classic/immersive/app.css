@@ -4440,3 +4440,64 @@ dialog.ix .ix-plate a { margin-left: .7em; color: inherit; white-space: nowrap; 
 .art-see-all { margin-left: 16px; letter-spacing: 0; text-decoration: underline; text-underline-offset: .25em; }
 .enc-doubts { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin: .35rem 0 .2rem; }
 .enc-doubts a { text-decoration: underline; text-underline-offset: .22em; }
+
+/* ─── Acabado (2026-12-11) ────────────────────────────────────────────────
+   Cabecera móvil en una sola fila: los idiomas van en el pie del menú (§9.6), «Solo obra»
+   no se parte y los enlaces bajan a 11 px. La entrada, «Ver imagen completa» y el volumen
+   son texto con trazo a mano, no cajas (sin botones de plantilla). */
+@media (max-width: 760px) {
+  .site-nav nav > a.lang-switch { display: none; }
+  .site-nav .signature small { font-size: 8px !important; letter-spacing: .12em; }
+}
+@media (max-width: 440px) {
+  .site-nav nav { flex-wrap: nowrap; column-gap: 12px; }
+  .site-nav nav > a, .site-nav nav > button { font-size: 11px !important; letter-spacing: .07em; }
+  .site-nav nav > button[data-quiet] { max-width: none; white-space: nowrap; }
+}
+@media (max-width: 400px) {
+  .site-nav nav { column-gap: 8px; }
+  .site-nav nav > a, .site-nav nav > button { letter-spacing: .03em; }
+  .site-nav .signature > span { font-size: 28px; }
+}
+@media (max-width: 350px) {
+  .site-nav nav > button[data-quiet] { max-width: 4.5rem; white-space: normal; text-align: left; line-height: 1.25; }
+}
+/* «Artwork only» y «Lana soilik» son más largos: pasan a dos líneas antes. */
+@media (max-width: 380px) {
+  html:is([lang="en"], [lang="eu"]) .site-nav nav > button[data-quiet] { max-width: 4.5rem; white-space: normal; text-align: left; line-height: 1.25; }
+}
+@media (max-width: 340px) {
+  .site-nav .signature > span { font-size: 24px; }
+  .site-nav nav { column-gap: 6px; }
+  .site-nav nav > [data-open-menu] > span[aria-hidden] { display: none; }
+}
+.hero-entry-primary, .hero-entry-silent, .art-fit {
+  position: relative; padding: .35rem 0 .55rem; border: 0; background: none; color: #fffdf4;
+}
+.hero-entry-primary { font-size: 1.0625rem; color: var(--hero-accent, #5fe3f2); }
+.hero-entry-primary::after, .hero-entry-silent::after, .art-fit::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%23fffdf4' stroke-width='1.5' stroke-linecap='round' opacity='0.7'/%3E%3C/svg%3E") center bottom / 100% 7px no-repeat;
+}
+.hero-entry-primary::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%235fe3f2' stroke-width='1.8' stroke-linecap='round' opacity='0.95'/%3E%3C/svg%3E"); }
+.hero-entry-primary:hover, .hero-entry-silent:hover, .art-fit:is(:hover, [aria-pressed="true"]) {
+  background: none; border: 0; color: #edbca4;
+}
+.hero-entry-silent:hover::after, .art-fit:is(:hover, [aria-pressed="true"])::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%23edbca4' stroke-width='1.8' stroke-linecap='round' opacity='0.95'/%3E%3C/svg%3E"); }
+.art-fit { text-shadow: 0 1px 10px #000c; }
+@media (max-width: 760px) {
+  .hero-entry-actions { display: flex; justify-content: space-between; gap: 1rem; }
+  .hero-entry-actions > button { padding-inline: 0; }
+}
+.score-volume input { appearance: none; -webkit-appearance: none; background: none; height: 44px; }
+.score-volume input::-webkit-slider-runnable-track { height: 2px; background: #fffdf499; border-radius: 1px; }
+.score-volume input::-moz-range-track { height: 2px; background: #fffdf499; border-radius: 1px; }
+.score-volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; border: 0; border-radius: 47% 53% 52% 48%; background: var(--hero-accent, #5fe3f2); }
+.score-volume input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 47% 53% 52% 48%; background: var(--hero-accent, #5fe3f2); }
+/* En la ficha del móvil, técnica, soporte, medidas y serie van una por línea en vez de deslizarse
+   de lado sin aviso: la técnica salía cortada en el borde («…esmalte con bri»). */
+@media (max-width: 760px) {
+  .work-dissection-pills { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; overflow-x: visible; gap: 0; }
+  .work-dissection-pill { flex-shrink: 1; }
+  .work-dissection-pill + .work-dissection-pill::before { content: none; }
+}
