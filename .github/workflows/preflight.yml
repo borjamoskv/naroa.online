@@ -19,5 +19,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Test preflight against a temporary Git index
+        run: bash scripts/test_preflight.sh
       - name: Secret & hygiene gate
         run: bash scripts/preflight.sh

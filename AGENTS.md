@@ -18,6 +18,7 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 - `pnpm run test:site` comprueba las fuentes del catálogo, el sitio generado y la suite JSDOM. Las dos últimas leen `.deploy/`: primero hay que compilar.
 - `pnpm test` añade lint y tipos.
 - El `pre-commit` (lefthook) pasa `detect-secrets`; si no está instalado, el commit se aborta.
+- `bash scripts/preflight.sh` revisa el índice de Git. Solo admite el certificado público de §12 en su ruta y con su SHA-256 revisado. Si se renueva la CA, actualiza la huella en ese script y ejecuta `bash scripts/test_preflight.sh` y el control real.
 
 ### Varias sesiones a la vez (observado el 2026-11-11)
 - Suele haber varias sesiones editando los mismos archivos y recompilando `.deploy/`. Alguna confirma instantáneas «CONJUNTO: …» que arrastran cambios ajenos a medio hacer.
