@@ -3579,6 +3579,14 @@
         if (!value) return;
         const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = label; dd.textContent = value; row.append(dt, dd); facts.append(row);
       });
+      // Solo las fichas llevan una copia accesible fuera del diálogo y una consulta por obra.
+      const intro = $('[data-work-intro]');
+      if (intro) {
+        $('p', intro).textContent = p.story;
+        $('dl', intro).replaceChildren(...Array.from(facts.children, row => row.cloneNode(true)));
+      }
+      const contact = $('[data-art-contact]');
+      if (contact) contact.href = BASE + '/contacto/?motivo=obra&titulo=' + encodeURIComponent(p.title);
       const credit = $('[data-credit]'); credit.textContent = p.credit || ''; credit.hidden = !p.credit;
       $('[data-art-email]').href = 'mailto:naroa@naroagutierrezgil.com?subject=' + encodeURIComponent('Consulta sobre ' + p.title);
       const waLink = $('[data-art-whatsapp]');
@@ -3594,9 +3602,15 @@
       if (dwell.timer === null && stage.classList.contains('is-resting')) armDwell();
     }
     function saveRoute() {
-      const p = works[state.index], url = BASE + '/obra/' + p.slug + '/';
       if (stage.dataset.subset === 'Vaivenes') return;
+      const p = works[state.index], path = '/obra/' + p.slug + '/', url = BASE + path;
       history.replaceState({ artwork: p.slug }, '', url);
+      // La cabecera, el menú y la sugerencia de idioma siguen la misma obra que la URL.
+      const localizedPath = lang => lang === 'es' || lang === 'x-default' ? path : '/' + lang + path;
+      $$('a[data-lang]').forEach(link => { link.href = localizedPath(link.dataset.lang); });
+      $$('link[rel="alternate"][hreflang]').forEach(link => {
+        link.href = 'https://naroagutierrezgil.com' + localizedPath(link.hreflang);
+      });
       document.title = p.title + ' · Naroa Gutiérrez Gil';
       $('link[rel="canonical"]').href = 'https://naroagutierrezgil.com' + url;
       $('meta[name="description"]').content = p.story;
@@ -6067,7 +6081,8 @@
       const CALM_MS = 3200;
       let calmTimer = null, lastX = -1, lastY = -1;
       const root = document.body;
-      const busy = () => heroBurst?.active || document.querySelector('dialog[open]') || stage.dataset.continue || stage.matches(':has(:focus-visible)') || document.querySelector('.site-nav:has(:focus-visible)');
+      const busy = () => heroBurst?.active || document.querySelector('dialog[open]') || stage.dataset.continue ||
+        stage.classList.contains('is-more-open') || stage.matches(':has(:focus-visible)') || document.querySelector('.site-nav:has(:focus-visible)');
       function settle() { calmTimer = null; if (busy() || state.quiet) { arm(); return; } root.classList.add('is-contemplating'); }
       function arm() { clearTimeout(calmTimer); calmTimer = setTimeout(settle, CALM_MS); }
       function wake() { if (root.classList.contains('is-contemplating')) root.classList.remove('is-contemplating'); arm(); }
@@ -7947,15 +7962,26 @@
     const reasonNow = () => contactReasons.find(reason => reason.checked) || contactReasons[0];
     const isolatedReasons = new Set(['retrato', 'exposicion']);
     const reasonDrafts = { retrato: '', exposicion: '' };
-    const askedReason = new URLSearchParams(location.search).get('motivo');
+    const params = new URLSearchParams(location.search);
+    const askedReason = params.get('motivo');
     if (askedReason) {
       const asked = contactReasons.find(reason => reason.value === askedReason);
       if (asked) asked.checked = true;
     }
-    const askedTitle = (new URLSearchParams(location.search).get('titulo') || '').replace(/\s+/g, ' ').trim();
+    const askedTitle = (params.get('titulo') || '').replace(/\s+/g, ' ').trim();
     if (askedTitle && contactMore && reasonNow()?.value === 'obra') {
       const cap = Number(contactMore.maxLength) > 0 ? contactMore.maxLength : 400;
       contactMore.value = askedTitle.slice(0, cap);
+      // Al cambiar de idioma solo viaja el título público de origen, nunca la nota.
+      if (projects.some(work => work.title === askedTitle)) {
+        const links = $$('a[data-lang]');
+        const syncLanguage = () => {
+          const query = reasonNow()?.value === 'obra' ? '?motivo=obra&titulo=' + encodeURIComponent(askedTitle) : '';
+          links.forEach(link => { link.search = query; });
+        };
+        contactNote.addEventListener('change', syncLanguage);
+        syncLanguage();
+      }
     }
     let lastReason = reasonNow()?.value || 'retrato';
     const messageNow = () => [contactHello, reasonNow()?.dataset.say, (contactMore?.value || '').trim()].filter(Boolean).join('\n');

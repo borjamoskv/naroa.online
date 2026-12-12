@@ -12,7 +12,7 @@ const MONTH_TITLES = ['Urtarrila', 'Otsaila', 'Martxoa', 'Apirila', 'Maiatza', '
 
 // Still-gallery scenarios simulate a saved pause. Pass null to exercise a first visit.
 function create(route = '/', reduce = false, viewport = { width: 1024, height: 768 }, audio = null, effects = reduce ? 'off' : null, storageDenied = false, blogFetch = null, soundSettings = {}) {
-  const file = path.join(output, route, 'index.html');
+  const file = path.join(output, route.split(/[?#]/, 1)[0], 'index.html');
   let time = 0, id = 0;
   const observers = [];
   const callbacks = new Map(), native = new VirtualConsole();
@@ -107,6 +107,26 @@ function create(route = '/', reduce = false, viewport = { width: 1024, height: 7
   const journey = stage && ordered.length === (listed.length || pool.length) ? w.NAROA_JOURNEY.create(ordered, w.NAROA_CATALOG.journey) : null;
   const distance = index => journey.at(index) * w.innerHeight;
   return { dom, w, document, find, click, flush, wheel, key, observers, step, journey, distance, scroll: index => w.scrollTo({top:distance(index)}) };
+}
+
+function checkArtworkPage(page, work) {
+  const path = '/obra/' + work.slug + '/';
+  const contact = new URL(page.find('#story-dialog .story-footer').href);
+  assert.equal(contact.pathname, (page.document.documentElement.dataset.base || '') + '/contacto/');
+  assert.equal(contact.searchParams.get('motivo'), 'obra');
+  assert.equal(contact.searchParams.get('titulo'), work.title, 'Contact names the work on screen');
+  assert.equal(page.find('[data-work-intro] p').textContent, work.story);
+  assert.equal(page.find('[data-work-intro] dl').innerHTML, page.find('[data-facts]').innerHTML);
+  for (const lang of ['es', 'en', 'eu', 'x-default']) {
+    const target = (lang === 'es' || lang === 'x-default' ? '' : '/' + lang) + path;
+    const alternate = page.find(`link[rel="alternate"][hreflang="${lang}"]`);
+    assert.equal(alternate.href, 'https://naroagutierrezgil.com' + target);
+    if (lang === 'x-default' || lang === page.document.documentElement.lang) continue;
+    for (const selector of ['.lang-switch', '.lang-switch-menu']) {
+      assert.equal(page.find(`${selector}[data-lang="${lang}"]`).pathname, target, 'Switching languages keeps the current work');
+    }
+  }
+  return contact.pathname + contact.search;
 }
 
 // Mock only the browser audio/network boundary; exercise real click, camera and lifecycle code.
@@ -377,6 +397,7 @@ async function eyeMatch(ui, base, points) {
     assert.equal(full.find('#story-dialog').open, true);
     assert.equal(full.find('#story-title').textContent, works[i].title);
     assert.equal(full.find('[data-story]').textContent, works[i].story);
+    checkArtworkPage(full, works[i]);
     assert.ok(decodeURIComponent(full.find('[data-art-email]').href).includes(works[i].title));
     full.click('#story-dialog [data-close-dialog]');
     assert.equal(full.find('#story-dialog').open, false);
@@ -441,6 +462,8 @@ async function eyeMatch(ui, base, points) {
   assert.deepEqual([...ui.document.querySelectorAll('#index-dialog .ix-t')].map(tile => tile.getAttribute('href')), [...ui.document.querySelectorAll('#index-dialog .ix-w')].map(link => link.getAttribute('href')), 'De un vistazo sigue el orden del recorrido, con todas las obras');
   ui.click('#index-dialog .ix-t[data-i="0"]'); await ui.flush();
   assert.equal(ui.find('#index-dialog').open, false, 'Elegir una obra cierra el índice');
+  assert.equal(ui.find('#story-dialog .story-footer').pathname, '/retratos-por-encargo-bilbao/');
+  assert.equal(ui.find('.lang-switch[data-lang="eu"]').pathname, '/eu' + ui.w.location.pathname);
   assert.equal(ui.find('[data-art-title]').textContent, 'Marilyn Rocks');
   ui.click('[data-open-photos]'); await ui.flush();
   assert.equal(ui.find('#work-gallery-dialog').open, true, 'The existing artwork photo overview is preserved');
@@ -515,10 +538,38 @@ async function eyeMatch(ui, base, points) {
   assert.ok(Math.abs(deepLink.w.scrollY - deepLink.distance(3)) < 1e-4, 'Direct artwork URLs start at the correct document position');
   deepLink.dom.window.close();
 
+  for (const base of ['', '/en', '/eu']) {
+    const page = create(base + '/obra/amy-rocks/', true); await page.flush();
+    page.click('[data-next]'); await page.flush();
+    const localWorks = page.w.NAROA_CATALOG.projects;
+    const next = localWorks[localWorks.findIndex(p => p.slug === 'amy-rocks') + 1];
+    const route = checkArtworkPage(page, next);
+    page.dom.window.close();
+    const note = create(route, true); await note.flush();
+    assert.equal(note.find('[data-contact-note]').dataset.reason, 'obra');
+    assert.equal(note.find('[data-contact-more]').value, next.title);
+    for (const [channel, param] of [['wa', 'text'], ['mail', 'body']]) {
+      const message = new URL(note.find(`[data-contact-${channel}]`).href).searchParams.get(param);
+      assert.equal(message.split('\n').at(-1), next.title);
+    }
+    const more = note.find('[data-contact-more]');
+    more.value += ' · nota personal';
+    more.dispatchEvent(new note.w.Event('input', { bubbles: true }));
+    more.dispatchEvent(new note.w.Event('change', { bubbles: true }));
+    for (const link of note.document.querySelectorAll('a[data-lang]')) {
+      assert.equal(link.search, '?motivo=obra&titulo=' + encodeURIComponent(next.title));
+    }
+    note.click('#ct-r-retrato');
+    assert.equal(note.find('.lang-switch').search, '', 'Choosing another reason drops the work from language links');
+    note.dom.window.close();
+  }
+
   const series = create('/series/vaivenes/'); await series.flush();
   assert.equal(series.document.querySelectorAll('.art-scene').length, 8);
   series.click('[data-next]'); await series.flush();
   assert.equal(series.w.location.pathname, '/series/vaivenes/');
+  assert.equal(series.find('.lang-switch[data-lang="en"]').pathname, '/en/series/vaivenes/');
+  assert.equal(series.find('#story-dialog .story-footer').pathname, '/retratos-por-encargo-bilbao/');
   series.click('[data-open-menu]'); await series.flush();
   assert.equal(series.find('[data-menu-item][aria-current]').getAttribute('href'), '/obra/', 'Inside the Vaivenes series the menu marks Obras as current');
   series.dom.window.close();
@@ -1540,6 +1591,18 @@ async function eyeMatch(ui, base, points) {
     more.dispatchEvent(new tidy.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     assert.equal(tidyStage.classList.contains('is-more-open'), false, 'Escape folds the options');
     tidy.dom.window.close();
+
+    // Un toque no deja el foco visible. La interfaz debe esperar a que se cierre «Más».
+    const clock = audioBoundary();
+    const touch = create('/obra/amy-rocks/', false, { width: 390, height: 844 }, clock);
+    await touch.flush();
+    touch.find('[data-more]').click();
+    clock.advance(4000);
+    assert.ok(!touch.document.body.classList.contains('is-contemplating'), 'Open actions stay readable after inactivity');
+    touch.find('[data-more]').click();
+    clock.advance(4000);
+    assert.ok(touch.document.body.classList.contains('is-contemplating'), 'The controls recede again after closing the actions');
+    touch.dom.window.close();
   }
   {
     // Contacto (§10): la nota compone el mensaje con el motivo rodeado y lo escrito; de la página no sale nada.

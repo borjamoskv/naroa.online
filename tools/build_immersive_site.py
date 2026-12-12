@@ -1336,7 +1336,7 @@ def build(output, minify=True):
         work_intro = f'<div class="sr-only" data-work-intro><p>{esc(p["story"])}</p><dl>{facts_html}</dl></div>' if work_page else ''
         see_all = f'<a class="art-see-all" href="/obra/#indice" data-open-index>Ver las {len(projects)} obras</a>' if subset == "opening" else ''
         story_footer = (
-            f'<a class="story-footer" href="/contacto/?motivo=obra&amp;titulo={quote(p["title"], safe="")}">Escribir sobre esta obra ↗</a>'
+            f'<a class="story-footer" data-art-contact href="/contacto/?motivo=obra&amp;titulo={quote(p["title"], safe="")}">Escribir sobre esta obra ↗</a>'
             if work_page else
             '<a class="story-footer" href="/retratos-por-encargo-bilbao/">Tu propio retrato empieza aquí ↗</a>'
         )
