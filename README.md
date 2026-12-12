@@ -52,6 +52,20 @@ pnpm install
 
 Los scripts y hojas de estilo del museo salen con un hash en el nombre, así que un cambio en `classic/immersive/` no se ve hasta recompilar.
 
+### Probar el museo en paralelo
+
+Usa una carpeta distinta de `.deploy/` para que la compilación no escriba en `public/` ni en `classic/images/social/`. Desde la raíz del proyecto, con las dependencias instaladas, ejecuta las tres comprobaciones sobre la misma versión.
+
+```bash
+salida="$(mktemp -d)" &&
+pnpm run test:sources &&
+python3 tools/build_immersive_site.py --output "$salida" &&
+python3 tools/check_immersive_site.py --output "$salida" &&
+node --max-old-space-size=4096 tools/test_immersive_dom.cjs --output "$salida"
+```
+
+Puedes reutilizar `$salida` en la misma terminal para aprovechar las imágenes ya optimizadas. La compilación habitual en `.deploy/` mantiene la sincronización con el lab.
+
 ## Despliegue
 
 - **Subir es desplegar.** Cada `git push` a `origin/master` lanza un despliegue de producción en Vercel, que compila con `./deploy.sh --build-only` y publica `.deploy/` (`vercel.json`).

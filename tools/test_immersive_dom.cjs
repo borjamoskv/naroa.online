@@ -3,7 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
-const output = path.resolve(__dirname, '../.deploy');
+const args = process.argv.slice(2);
+if (args.length && (args.length !== 2 || args[0] !== '--output' || !args[1])) {
+  throw new Error('Uso: node tools/test_immersive_dom.cjs [--output carpeta]');
+}
+const output = args.length ? path.resolve(args[1]) : path.resolve(__dirname, '../.deploy');
 const manifest = JSON.parse(fs.readFileSync(path.join(output, 'immersive/build-manifest.json')));
 const errors = [];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

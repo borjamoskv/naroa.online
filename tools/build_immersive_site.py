@@ -261,6 +261,14 @@ OBJECT_NOTE = (
 
 def build(output, minify=True):
     output.mkdir(parents=True, exist_ok=True)
+    # Las compilaciones de prueba no deben cambiar el lab ni las tarjetas compartidas.
+    sync_project = output.resolve() == (REPO / ".deploy").resolve()
+
+    def write_shared(relative, text):
+        write(output / relative, text)
+        if sync_project:
+            write(REPO / "public" / relative, text)
+
     media = output / "immersive" / "media"
     media.mkdir(parents=True, exist_ok=True)
     jobs = {}
@@ -484,10 +492,19 @@ def build(output, minify=True):
 
     def generate_social_cards(source_dir, output_dir):
         import math
-        social_dir = source_dir / "images/social"
-        social_dir.mkdir(parents=True, exist_ok=True)
-        target_social_dir = output_dir / "images/social"
-        target_social_dir.mkdir(parents=True, exist_ok=True)
+        social_dir = output_dir / "images/social"
+        folders = [social_dir]
+        if sync_project:
+            folders.append(source_dir / "images/social")
+        for folder in folders:
+            folder.mkdir(parents=True, exist_ok=True)
+
+        def save_card(image, filename, quality):
+            dest = social_dir / filename
+            image.save(dest, quality=quality, subsampling=0, optimize=True)
+            for folder in folders[1:]:
+                shutil.copy2(dest, folder / filename)
+            return dest
 
         font_mono_path = "/System/Library/Fonts/SFNSMono.ttf"
         font_serif_it_path = "/System/Library/Fonts/Supplemental/Georgia Italic.ttf"
@@ -651,21 +668,16 @@ def build(output, minify=True):
             o_draw.text((pill_x + 18, pill_y + 32), micro_quote, fill=(255, 255, 255, 255), font=font_quote)
             base_rgba = Image.alpha_composite(base_rgba, overlay)
 
-            card = base_rgba.convert("RGB")
-            dest_src = social_dir / filename
-            card.save(dest_src, quality=95, subsampling=0, optimize=True)
-            dest_deploy = target_social_dir / filename
-            shutil.copy2(dest_src, dest_deploy)
+            dest = save_card(base_rgba.convert("RGB"), filename, 95)
             # Also write a cache-busted sibling so WhatsApp/Twitter scrapers refresh immediately;
             # bump `version` whenever a card's picture or text changes.
             v2_name = filename.replace(".jpg", f"-{version}.jpg")
             # A superseded sibling must not stay published with the old picture or text.
-            for folder in (social_dir, target_social_dir):
+            for folder in folders:
                 for stale in folder.glob(filename.replace(".jpg", "-v*.jpg")):
                     if stale.name != v2_name:
                         stale.unlink()
-            shutil.copy2(dest_src, social_dir / v2_name)
-            shutil.copy2(dest_src, target_social_dir / v2_name)
+                shutil.copy2(dest, folder / v2_name)
 
         create_card(
             "naroa-share-card-home.jpg",
@@ -752,10 +764,7 @@ def build(output, minify=True):
                 c_crop = ImageOps.fit(c_im, (SW, SH), method=Image.Resampling.LANCZOS, centering=(0.5, 0.42))
                 story = c_crop.filter(ImageFilter.UnsharpMask(radius=0.9, percent=32, threshold=2))
 
-            dest_src = social_dir / "naroa-story-card-1080x1920.jpg"
-            story.save(dest_src, quality=98, subsampling=0, optimize=True)
-            dest_deploy = target_social_dir / "naroa-story-card-1080x1920.jpg"
-            shutil.copy2(dest_src, dest_deploy)
+            save_card(story, "naroa-story-card-1080x1920.jpg", 98)
 
         create_story_card()
 
@@ -842,8 +851,7 @@ def build(output, minify=True):
         ]
     }
     manifest_json = json.dumps(manifest_data, ensure_ascii=False, indent=2) + "\n"
-    write(output / "manifest.webmanifest", manifest_json)
-    write(REPO / "public" / "manifest.webmanifest", manifest_json)
+    write_shared("manifest.webmanifest", manifest_json)
 
     score_volume = (
         '<label class="score-volume" data-score-volume><span>Volumen</span>'
@@ -2882,10 +2890,8 @@ def build(output, minify=True):
         f"# {ORIGIN}/api/catalog.json\n"
     )
     sitemap_xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' + ''.join(sitemap_entries) + '</urlset>\n'
-    write(output / "robots.txt", robots_content)
-    write(REPO / "public" / "robots.txt", robots_content)
-    write(output / "sitemap.xml", sitemap_xml)
-    write(REPO / "public" / "sitemap.xml", sitemap_xml)
+    write_shared("robots.txt", robots_content)
+    write_shared("sitemap.xml", sitemap_xml)
 
     blog_file = SOURCE / "data/blog.json"
     blog_posts = json.loads(blog_file.read_text()).get("posts", []) if blog_file.exists() else []
@@ -2946,14 +2952,11 @@ def build(output, minify=True):
         + '\n  </channel>\n'
         '</rss>\n'
     )
-    write(output / "feed.xml", feed_xml)
-    write(REPO / "public" / "feed.xml", feed_xml)
+    write_shared("feed.xml", feed_xml)
     indexnow_key = "6621e1f1c138eeb14922f7804f61ae34"
     indexnow_payload = json.dumps({"host": "naroagutierrezgil.com", "key": indexnow_key, "keyLocation": f"{ORIGIN}/{indexnow_key}.txt", "urlList": [ORIGIN + p[0] for p in pages]}, indent=2) + "\n"
-    write(output / f"{indexnow_key}.txt", indexnow_key + "\n")
-    write(output / "indexnow.json", indexnow_payload)
-    write(REPO / "public" / f"{indexnow_key}.txt", indexnow_key + "\n")
-    write(REPO / "public" / "indexnow.json", indexnow_payload)
+    write_shared(f"{indexnow_key}.txt", indexnow_key + "\n")
+    write_shared("indexnow.json", indexnow_payload)
 
     catalog_api = {
         "version": "1.3",
@@ -3065,12 +3068,10 @@ def build(output, minify=True):
         ],
     }
     catalog_json = json.dumps(catalog_api, ensure_ascii=False, indent=2) + "\n"
-    write(output / "api" / "catalog.json", catalog_json)
-    write(REPO / "public" / "api" / "catalog.json", catalog_json)
+    write_shared("api/catalog.json", catalog_json)
 
     webmcp_json = json.dumps(webmcp_manifest, ensure_ascii=False, indent=2) + "\n"
-    write(output / ".well-known" / "mcp.json", webmcp_json)
-    write(REPO / "public" / ".well-known" / "mcp.json", webmcp_json)
+    write_shared(".well-known/mcp.json", webmcp_json)
 
     # Lo que se cuenta a las IA sale de los mismos datos que las páginas: nada escrito aparte (§16).
     llms_exhibitions = sorted(read_data("exhibitions")["exhibitions"], key=lambda x: x["date"])
@@ -3121,8 +3122,7 @@ def build(output, minify=True):
         f"- [Feed RSS 2.0]({ORIGIN}/feed.xml): Sindicación de obras recientes y publicaciones del taller.\n"
         f"- [Protocolo IndexNow]({ORIGIN}/indexnow.json): Sincronización instantánea de indexación para Bing y motores asociados.\n"
     )
-    write(output / "llms.txt", llms_txt)
-    write(REPO / "public" / "llms.txt", llms_txt)
+    write_shared("llms.txt", llms_txt)
 
     artworks_md = "\n".join(
         f"### {p['title']}{(' (' + str(p['year']) + ')') if p.get('year') else ''}\n"
@@ -3164,8 +3164,7 @@ def build(output, minify=True):
         "- **Acción de Salida:** Botón dinámico `#cfg-whatsapp-btn` con query de WhatsApp pre-rellenada en $O(1)$.\n"
         "- **Consultas Directas:** Canales directos con asunto pre-rellenado disponibles en `/contacto/`.\n"
     )
-    write(output / "llms-full.txt", llms_full_txt)
-    write(REPO / "public" / "llms-full.txt", llms_full_txt)
+    write_shared("llms-full.txt", llms_full_txt)
 
     # Vercel sirve el dominio y Cloudflare Pages es una copia (AGENTS.md §14): sus cabeceras salen de vercel.json.
     sys.path.insert(0, str(Path(__file__).resolve().parent))

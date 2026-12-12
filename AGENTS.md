@@ -23,7 +23,7 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 ### Varias sesiones a la vez (observado el 2026-11-11)
 - Suele haber varias sesiones editando los mismos archivos y recompilando `.deploy/`. Alguna confirma instantáneas «CONJUNTO: …» que arrastran cambios ajenos a medio hacer.
 - Editar con sustituciones acotadas, nunca reescribiendo entero un archivo compartido. Antes de confirmar, mirar `git status` y `git diff` y preparar solo los trozos propios.
-- Para verificar sin pisar a nadie: `python3 tools/build_immersive_site.py --output <carpeta temporal>`. `tools/check_immersive_site.py` acepta el mismo `--output`; `tools/test_immersive_dom.cjs` tiene la salida fija en `.deploy`, así que se ejecuta una copia temporal con la línea `const output = …` cambiada y se borra después.
+- Para verificar en paralelo usa una carpeta propia y pasa el mismo `--output <carpeta>` al generador, a `tools/check_immersive_site.py` y a `tools/test_immersive_dom.cjs`. Solo al compilar en `.deploy/` se actualizan también `public/` y las tarjetas de `classic/images/social/`. El [README](README.md) incluye los comandos.
 - No cambiar de rama en el árbol compartido: mueve también a las demás sesiones.
 
 ### Subir es desplegar
