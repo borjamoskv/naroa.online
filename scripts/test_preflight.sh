@@ -11,7 +11,8 @@ mkdir -p classic/data
 ca=classic/data/c2pa-ca.pem
 cp "$root/$ca" "$ca"
 touch .gitignore
-git add .gitignore "$ca"
+# Solo en este repositorio temporal, incluso si se ignoran *.pem o .npmrc.
+git add -f -- .gitignore "$ca"
 
 check() {
   local expected=$1 label=$2 status=0
@@ -24,22 +25,22 @@ check() {
 
 check 0 'CA pública original'
 echo 'extra' >> "$ca"
-git add "$ca"
+git add -f -- "$ca"
 cp "$root/$ca" "$ca"
 check 1 'CA alterada solo en el índice'
-git add "$ca"
+git add -f -- "$ca"
 cp "$ca" copia.pem
-git add copia.pem
+git add -f -- copia.pem
 check 1 'misma CA fuera de su ruta'
 git rm --cached -q copia.pem
 
 mkdir 'con espacio'
 printf '_authToken=%s\n' 'dato-de-prueba' > 'con espacio/.npmrc'
-git add 'con espacio/.npmrc'
+git add -f -- 'con espacio/.npmrc'
 check 1 'configuración con credenciales en el índice'
 git rm --cached -q 'con espacio/.npmrc'
 printf '%s%s\n' '-----BEGIN ' 'PRIVATE KEY-----' > nota.txt
-git add nota.txt
+git add -f -- nota.txt
 check 1 'marca de clave privada en el índice'
 if grep -q 'PRIVATE KEY' result.log; then
   echo 'El control ha impreso el contenido del archivo' >&2
