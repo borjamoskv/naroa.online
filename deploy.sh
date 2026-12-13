@@ -1,13 +1,8 @@
 #!/usr/bin/env bash
 # ═══════════════════════════════════════════════════════════════
-# deploy.sh — NAROA.ONLINE Zero-Friction Deployment Pipeline
-# ═══════════════════════════════════════════════════════════════
-# Orquesta el despliegue multi-superficie de naroa.online:
-#   1. El Museo (Portfolio Canónico Inmersivo, .deploy/) → Vercel, que sirve naroagutierrezgil.com,
-#      y su copia en Cloudflare Pages (naroagutierrezgil-com)
-#   2. El Laboratorio (Galería 3D / SPA React, dist/) → Cloudflare Pages (naroaonline)
-#   3. Espejo Shadow Vercel → naroaonline.vercel.app
-#   4. Purga Edge Cloudflare + Ping IndexNow (Bing/Copilot/Perplexity)
+# deploy.sh — Portfolio de Naroa Gutiérrez Gil
+# Vercel sirve naroagutierrezgil.com y Cloudflare Pages conserva una copia del Museo.
+# La dirección antigua solo recibe la redirección, en una operación independiente.
 #
 # Los bloqueos de LaLiga caen sobre IP de Cloudflare. Su parte es una copia: si no responde (o falta
 # wrangler) se salta o se avisa, y el despliegue sigue hasta Vercel (AGENTS.md §14).
@@ -21,10 +16,8 @@
 # ═══════════════════════════════════════════════════════════════
 set -euo pipefail
 
-PROJECT="naroaonline"
-BUILD_DIR="dist"
 MODE="production"
-TARGET="all"
+TARGET="museum"
 SKIP_BUILD=0
 
 for arg in "$@"; do
@@ -32,13 +25,13 @@ for arg in "$@"; do
     --help|-h|help)
       echo ""
       echo "═══════════════════════════════════════════════════════════════"
-      echo "  NAROA.ONLINE · PIPELINE DE DESPLIEGUE MULTI-SUPERFICIE C5-REAL"
+      echo "  NAROA GUTIÉRREZ GIL · DESPLIEGUE"
       echo "═══════════════════════════════════════════════════════════════"
       echo ""
       echo "Comandos disponibles:"
-      echo "  ./deploy.sh               Compilar, validar y desplegar TODO a PRODUCCIÓN"
+      echo "  ./deploy.sh               Compilar, validar y publicar el Museo"
       echo "  ./deploy.sh --museum      Compilar y desplegar solo EL MUSEO (.deploy/)"
-      echo "  ./deploy.sh --lab         Compilar y desplegar solo EL LAB 3D (dist/)"
+      echo "  ./deploy.sh --redirect-legacy  Publicar solo la redirección del sitio antiguo"
       echo "  ./deploy.sh --quick       Desplegar artefactos ya compilados (<5s, sin rebuild)"
       echo "  ./deploy.sh --preview     Compilar y desplegar a ramas PREVIEW"
       echo "  ./deploy.sh --build-only  Compilar y verificar en local (sin subir)"
@@ -48,8 +41,6 @@ for arg in "$@"; do
       echo "Superficies de destino:"
       echo "  • El Museo (Inmersivo):  https://naroagutierrezgil.com (.deploy/, lo sirve Vercel)"
       echo "  • Copia del Museo:       https://naroagutierrezgil-com.pages.dev (Cloudflare Pages, si responde)"
-      echo "  • El Lab (3D / Three):   https://naroaonline.pages.dev (dist/, solo Cloudflare Pages)"
-      echo "  • Shadow Mirror:         https://naroaonline.vercel.app"
       echo "═══════════════════════════════════════════════════════════════"
       echo ""
       exit 0
@@ -58,7 +49,11 @@ for arg in "$@"; do
       TARGET="museum"
       ;;
     --lab|--3d|lab)
-      TARGET="lab"
+      echo "La web antigua está retirada. Usa --redirect-legacy para actualizar su redirección." >&2
+      exit 1
+      ;;
+    --redirect-legacy)
+      TARGET="redirect"
       ;;
     --quick|--no-build|quick)
       SKIP_BUILD=1
@@ -81,8 +76,6 @@ for arg in "$@"; do
       ;;
   esac
 done
-
-BRANCH="$MODE"
 
 # Colores
 RED='\033[0;31m'
@@ -123,133 +116,14 @@ if [ "$MODE" != "build-only" ] && ! command -v wrangler >/dev/null 2>&1; then
   CF_SKIP="wrangler no encontrado (npm i -g wrangler)"
 fi
 
-# ── 1b. Fuentes del catálogo ─────────────────────────────────
-# Antes de compilar nada: catálogo, recorrido, exposiciones, redirecciones y registro de la SPA deben coincidir.
-if [ "$SKIP_BUILD" = "0" ]; then
+# Solo el Museo se compila y se publica. La dirección antigua nunca recibe dist/.
+if [ "$TARGET" = "redirect" ]; then
+  redirect_dir=infra/legacy-redirect
+  [ -f "$redirect_dir/index.html" ] && [ -f "$redirect_dir/_redirects" ] || fail "Falta la redirección del sitio antiguo"
+  [ "$(cat "$redirect_dir/_redirects")" = '/* https://naroagutierrezgil.com/ 301' ] || fail "Destino de redirección inesperado"
+  [ -z "$(find "$redirect_dir" -mindepth 1 ! -path "$redirect_dir/index.html" ! -path "$redirect_dir/_redirects" -print -quit)" ] || fail "Archivos inesperados junto a la redirección"
+elif [ "$SKIP_BUILD" = "0" ]; then
   python3 tools/check_catalog_sources.py || fail "Las fuentes del catálogo no coinciden"
-fi
-
-# ── 2. Construir Galería 3D / SPA (dist/) ──────────
-if [ "$SKIP_BUILD" = "0" ] && { [ "$TARGET" = "all" ] || [ "$TARGET" = "lab" ]; }; then
-  log "Construyendo SPA (Vite + React + Three.js)..."
-  export NODE_ENV=production
-  rm -rf "$BUILD_DIR"
-  npm run build || fail "Build de Vite falló"
-  ok "Galería 3D compilada → dist/"
-
-  # ── 3. Inyectar _headers y _redirects de CF Pages ───────────
-  log "Inyectando _headers y _redirects..."
-
-  cat > "$BUILD_DIR/_headers" << 'EOF'
-/*
-  X-Frame-Options: DENY
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
-
-/
-  Cache-Control: no-cache, no-store, must-revalidate, max-age=0
-  Pragma: no-cache
-  Expires: 0
-
-/index.html
-  Cache-Control: no-cache, no-store, must-revalidate, max-age=0
-  Pragma: no-cache
-  Expires: 0
-
-/assets/*
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-
-/assets/*.js
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/*.css
-  Cache-Control: public, max-age=31536000, immutable
-
-/*.webp
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
-EOF
-
-  cat > "$BUILD_DIR/_redirects" << 'EOF'
-# Redirecciones canónicas del Laboratorio Experimental
-/lab /#/lab 302
-/experiments /#/experiments 302
-/games /#/games 302
-/archive /#/archive 302
-/process /#/process 302
-
-# Aliases hacia rutas de laboratorio (301)
-/3d /#/experiments 301
-/sala-3d /#/experiments 301
-/galeria /#/archive 301
-/gallery /#/archive 301
-
-# SPA fallback para todas las rutas
-/* /index.html 200
-EOF
-
-  ok "_headers y _redirects inyectados"
-
-  # ── 4. Robots.txt ───────────────────────────────────────────
-  if [ ! -f "$BUILD_DIR/robots.txt" ]; then
-    cat > "$BUILD_DIR/robots.txt" << 'EOF'
-User-agent: OAI-SearchBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Applebot-Extended
-Allow: /
-
-User-agent: anthropic-ai
-Allow: /
-
-User-agent: cohere-ai
-Allow: /
-
-User-agent: Meta-ExternalAgent
-Allow: /
-
-User-agent: GPTBot
-Disallow: /
-
-User-agent: CCBot
-Disallow: /
-
-User-agent: Google-Extended
-Disallow: /
-
-User-agent: Bytespider
-Disallow: /
-
-User-agent: Amazonbot
-Disallow: /
-
-User-agent: *
-Allow: /
-Disallow: /test/
-Disallow: /assets/backup_pre4k/
-
-Sitemap: https://naroagutierrezgil.com/sitemap.xml
-EOF
-    ok "robots.txt creado"
-  fi
-fi
-
-# Build the approved immersive design directly from reviewed source data.
-# Original catalogue, photographs and legacy generators are preserved.
-if [ "$SKIP_BUILD" = "0" ] && { [ "$TARGET" = "all" ] || [ "$TARGET" = "museum" ]; }; then
   log "Compilando portfolio inmersivo completo..."
   PIL_CHECK="from PIL import Image, ImageOps, ImageDraw, ImageFont, ImageFilter"
   # Con clave de firma C2PA (AGENTS.md §12) el intérprete también necesita c2pa-python.
@@ -331,49 +205,30 @@ fi
 
 DEPLOY_BRANCH=$([ "$MODE" = "preview" ] && echo "preview" || echo "production")
 
-# Cloudflare Pages lleva la copia del Museo y el Lab; el dominio lo sirve Vercel (más abajo). Si Cloudflare
-# no responde (p. ej. un bloqueo de LaLiga) o wrangler falla, se avisa y el despliegue sigue hasta Vercel.
+# Solo el Museo puede continuar hacia Vercel si Cloudflare no responde.
 if [ -z "$CF_SKIP" ] && ! curl -sS -o /dev/null --max-time 10 https://api.cloudflare.com/client/v4/ 2>/dev/null; then
-  CF_SKIP="Cloudflare no responde desde esta red (¿bloqueo de LaLiga?)"
+  CF_SKIP="Cloudflare no responde desde esta red"
 fi
-if [ -n "$CF_SKIP" ] && [ "$TARGET" = "lab" ]; then
-  fail "El Lab solo se publica en Cloudflare Pages y no está disponible: $CF_SKIP"
+if [ "$TARGET" = "redirect" ]; then
+  [ -z "$CF_SKIP" ] || fail "$CF_SKIP"
+  wrangler pages deploy "$redirect_dir" --project-name naroaonline --branch "$DEPLOY_BRANCH" || fail "No se pudo publicar la redirección"
+  ok "Redirección a https://naroagutierrezgil.com/ publicada"
+  exit 0
 fi
 
 if [ -n "$CF_SKIP" ]; then
   warn "Cloudflare Pages se salta: $CF_SKIP. El dominio lo sirve Vercel y el despliegue sigue."
-  cf_note "saltado: $CF_SKIP (la copia del Museo y el Lab quedan como estaban)"
+  cf_note "saltado: $CF_SKIP (la copia del Museo queda como estaba)"
 else
-  if [ "$TARGET" = "all" ] || [ "$TARGET" = "museum" ]; then
-    [ -d ".deploy" ] || fail "Directorio .deploy no encontrado. Ejecuta sin --quick primero."
-    log "Actualizando la copia del MUSEO → CF Pages proyecto ${BOLD}naroagutierrezgil-com${NC} (${DEPLOY_BRANCH})..."
-    if wrangler pages deploy .deploy --project-name "naroagutierrezgil-com" --branch "$DEPLOY_BRANCH" --commit-dirty=true; then
-      ok "Copia del MUSEO actualizada → https://naroagutierrezgil-com.pages.dev/"
-      cf_note "copia del Museo actualizada"
-    else
-      warn "wrangler falló con la copia del Museo; el despliegue sigue hasta Vercel."
-      cf_note "la copia del Museo NO se actualizó (wrangler falló)"
-    fi
+  [ -d ".deploy" ] || fail "Directorio .deploy no encontrado. Ejecuta sin --quick primero."
+  log "Actualizando la copia del Museo en Cloudflare Pages ($DEPLOY_BRANCH)..."
+  if wrangler pages deploy .deploy --project-name "naroagutierrezgil-com" --branch "$DEPLOY_BRANCH" --commit-dirty=true; then
+    ok "Copia del Museo actualizada"
+    cf_note "copia del Museo actualizada"
+  else
+    warn "wrangler falló con la copia del Museo; el despliegue sigue hasta Vercel."
+    cf_note "la copia del Museo NO se actualizó (wrangler falló)"
   fi
-
-  if [ "$TARGET" = "all" ] || [ "$TARGET" = "lab" ]; then
-    [ -d "$BUILD_DIR" ] || fail "Directorio $BUILD_DIR no encontrado. Ejecuta sin --quick primero."
-    log "Desplegando EL SÓTANO / LAB → CF Pages proyecto ${BOLD}naroaonline${NC} (${DEPLOY_BRANCH})..."
-    if wrangler pages deploy "$BUILD_DIR" --project-name "naroaonline" --branch "$DEPLOY_BRANCH" --commit-dirty=true; then
-      ok "Deploy EL LAB completado → https://naroaonline.pages.dev/"
-      cf_note "Lab actualizado"
-    elif [ "$TARGET" = "lab" ]; then
-      fail "wrangler falló con el Lab"
-    else
-      warn "wrangler falló con el Lab; el despliegue sigue hasta Vercel."
-      cf_note "el Lab NO se actualizó (wrangler falló)"
-    fi
-  fi
-fi
-
-# El Lab se sirve solo en Pages. El resto de los pasos afectan al Museo.
-if [ "$TARGET" = "lab" ]; then
-  exit 0
 fi
 
 # ── 7. Purga de Caché Global en Cloudflare Edge ──────────────
@@ -426,9 +281,9 @@ ok "Despliegue finalizado"
 
 echo ""
 echo -e "${BOLD}═══════════════════════════════════════════════════════════${NC}"
-echo -e "${BOLD}  NAROA.ONLINE / NAROAGUTIERREZGIL.COM · RESUMEN${NC}"
+echo -e "${BOLD}  NAROAGUTIERREZGIL.COM · RESUMEN${NC}"
 echo -e "${BOLD}  • Vercel (sirve https://naroagutierrezgil.com): ${VERCEL_STATE}${NC}"
-echo -e "${BOLD}  • Cloudflare Pages (copia del Museo y Lab):${NC}"
+echo -e "${BOLD}  • Cloudflare Pages (copia del Museo):${NC}"
 if [ -n "$CF_NOTES" ]; then printf '%s' "$CF_NOTES"; else echo "  • sin cambios (modo sin subida)"; fi
 echo -e "${BOLD}═══════════════════════════════════════════════════════════${NC}"
 echo ""

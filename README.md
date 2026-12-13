@@ -1,14 +1,14 @@
-# naroa.online
+# Naroa Gutiérrez Gil
 
-Portfolio de la artista Naroa Gutiérrez Gil. El dominio canónico es `https://naroagutierrezgil.com`.
+Portfolio de la artista Naroa Gutiérrez Gil. La web pública es [naroagutierrezgil.com](https://naroagutierrezgil.com/).
 
 Las reglas de trabajo y las invariantes del sitio están en [AGENTS.md](AGENTS.md). Si este archivo y `AGENTS.md` se contradicen, manda `AGENTS.md`.
 
-## Dos superficies
+## Web pública y código histórico
 
-| | El museo | El lab |
+| | El Museo | El Lab retirado |
 | --- | --- | --- |
-| Qué es | El portfolio inmersivo: la web pública | Una galería 3D experimental (SPA) |
+| Qué es | El portfolio inmersivo: la web pública | Galería 3D conservada para uso local |
 | Fuentes | `classic/data/` y `classic/immersive/` | `src/` |
 | Se compila con | `tools/build_immersive_site.py` (Python y Pillow) | Vite (React, TypeScript, Three.js) |
 | Salida | `.deploy/` | `dist/` |
@@ -48,7 +48,7 @@ pnpm install
 | `pnpm run test:site` | Fuentes del catálogo, sitio generado y suite JSDOM. Lee `.deploy/`: primero hay que compilar |
 | `pnpm run test:lint` | Lint con oxlint |
 | `pnpm test` | Lint, tipos y `test:site` |
-| `./deploy.sh --build-only` | Compila las dos superficies y pasa los controles, sin publicar |
+| `./deploy.sh --build-only` | Compila y comprueba el Museo sin publicar |
 
 Los scripts y hojas de estilo del museo salen con un hash en el nombre, así que un cambio en `classic/immersive/` no se ve hasta recompilar.
 
@@ -69,7 +69,9 @@ Puedes reutilizar `$salida` en la misma terminal para aprovechar las imágenes y
 ## Despliegue
 
 - **Subir es desplegar.** Cada `git push` a `origin/master` lanza un despliegue de producción en Vercel, que compila con `./deploy.sh --build-only` y publica `.deploy/` (`vercel.json`).
-- `./deploy.sh` sin opciones publica desde esta máquina: sube `.deploy/` y `dist/` a Cloudflare Pages con `wrangler` y después publica `.deploy/` en producción de Vercel (`vercel deploy --prebuilt --prod`). `./deploy.sh --help` lista las opciones.
+- `./deploy.sh` publica el Museo desde esta máquina. Sube la copia de `.deploy/` a Cloudflare Pages si está disponible y publica el Museo en Vercel. El comando no compila ni publica la antigua galería de `dist/`.
+- La dirección anterior en Cloudflare Pages redirige todas las rutas a [naroagutierrezgil.com](https://naroagutierrezgil.com/) con un 301. Solo `./deploy.sh --redirect-legacy` actualiza esa redirección desde `infra/legacy-redirect/`. Las opciones antiguas `--lab` y `--3d` se rechazan.
+- `bash scripts/test_deploy_lab.sh` comprueba la separación de ambos destinos sin acceder a la red.
 - El estado de un despliegue se mira con `npx vercel ls` y `npx vercel inspect <url>`, no sondeando el dominio público.
 
 ## Carpetas heredadas

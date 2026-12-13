@@ -20,7 +20,7 @@
     "deploy:vercel": "vercel build --prod && vercel deploy --prebuilt --prod",
     "deploy:preview": "./deploy.sh --preview",
     "deploy:build-only": "./deploy.sh --build-only",
-    "watch:deploy": "chokidar 'src/**/*' 'live-site/**/*' -c './deploy.sh'"
+    "watch:deploy": "chokidar 'classic/data/**/*' 'classic/immersive/**/*' -c './deploy.sh'"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",
