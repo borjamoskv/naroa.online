@@ -1,4 +1,4 @@
-# naroa.online · Reglas para agentes (C5-REAL)
+# naroagutierrezgil.com · Reglas para agentes (C5-REAL)
 
 Este archivo lo leen los agentes de IA al empezar cada sesión. Recoge lo que no se deduce del código: cómo trabajar en el repositorio y las invariantes del portfolio (§1–§9). Al cambiar un comportamiento descrito aquí, se actualiza este archivo en el mismo cambio.
 
@@ -8,13 +8,12 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 
 ## Cómo trabajar en este repositorio
 
-### Web actual y código histórico
+### Web pública
 - **El museo (portfolio inmersivo):** fuentes en `classic/` (`data/` y `immersive/app.js`, `app.css`, `soundscape.js`, `journey.js`). `tools/build_immersive_site.py` lo genera en `.deploy/`, que es lo que publica Vercel (`vercel.json`). Casi todo este archivo habla de él.
-- **El Lab está retirado.** Su código se conserva en `src/` y se puede compilar en local con Vite. Nunca se publica `dist/`. Comparte el catálogo (§1) y conserva su propio audio (§3).
 
 ### Compilar y probar
-- `pnpm run build:site` genera `.deploy/` (tarda varios minutos: optimiza todas las imágenes). Los scripts y hojas de estilo salen con hash en el nombre, así que un cambio en `classic/immersive/` no se ve hasta recompilar.
-- Al final del build, `tools/minify_assets.mjs` minifica en su sitio los scripts y la hoja de estilo publicados (ya traducidos; el catálogo no) con el oxc y el lightningcss que trae Vite. Sin Node avisa y los deja legibles; `--no-minify` también, para `build_i18n.py extract`, que lee los literales de los scripts publicados.
+- `pnpm run build` genera `.deploy/` (tarda varios minutos: optimiza todas las imágenes). Los scripts y hojas de estilo salen con hash en el nombre, así que un cambio en `classic/immersive/` no se ve hasta recompilar.
+- Al final del build, `tools/minify_assets.mjs` minifica en su sitio los scripts y la hoja de estilo publicados (ya traducidos; el catálogo no) con Rolldown y Lightning CSS. Sin Node avisa y los deja legibles; `--no-minify` también, para `build_i18n.py extract`, que lee los literales de los scripts publicados.
 - `pnpm run test:site` comprueba las fuentes del catálogo, el sitio generado y la suite JSDOM. Las dos últimas leen `.deploy/`: primero hay que compilar.
 - `pnpm test` añade lint y tipos.
 - El `pre-commit` (lefthook) pasa `detect-secrets`; si no está instalado, el commit se aborta.
@@ -23,7 +22,7 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 ### Varias sesiones a la vez (observado el 2026-11-11)
 - Suele haber varias sesiones editando los mismos archivos y recompilando `.deploy/`. Alguna confirma instantáneas «CONJUNTO: …» que arrastran cambios ajenos a medio hacer.
 - Editar con sustituciones acotadas, nunca reescribiendo entero un archivo compartido. Antes de confirmar, mirar `git status` y `git diff` y preparar solo los trozos propios.
-- Para verificar en paralelo usa una carpeta propia y pasa el mismo `--output <carpeta>` al generador, a `tools/check_immersive_site.py` y a `tools/test_immersive_dom.cjs`. Solo al compilar en `.deploy/` se actualizan también `public/` y las tarjetas de `classic/images/social/`. El [README](README.md) incluye los comandos.
+- Para verificar en paralelo usa una carpeta propia y pasa el mismo `--output <carpeta>` al generador, a `tools/check_immersive_site.py` y a `tools/test_immersive_dom.cjs`. El generador escribe las tarjetas sociales y los archivos de descubrimiento únicamente en la salida elegida. El [README](README.md) incluye los comandos.
 - No cambiar de rama en el árbol compartido: mueve también a las demás sesiones.
 
 ### Subir es desplegar
@@ -34,11 +33,11 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 
 ---
 
-## Invariantes Operativas de Catálogo, Audio y Recorrido Inmersivo (`naroa.online`)
+## Invariantes Operativas de Catálogo, Audio y Recorrido Inmersivo (`naroagutierrezgil.com`)
 
 | Si tocas… | Lee antes |
 | --- | --- |
-| Una obra, `catalogo.json`, `journey.json` o `src/artworks.ts` | §1, §2 |
+| Una obra, `catalogo.json`, `vaivenes.json` o `journey.json` | §1, §2 |
 | `soundscape.js` o cualquier sonido | §3, §5 |
 | Transiciones entre obras, el final del recorrido o `Game Over` | §4, §7c, §7e |
 | Story, compartir o el retrato de la visita | §6, §8.4 |
@@ -57,17 +56,15 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 | `llms.txt`, `api/catalog.json`, el JSON-LD, `sameAs`, el feed o el H1 de una página de galería | §16 |
 
 ### 1. Sincronización Atómica 1:1 de Catálogo (`INV_CATALOG_SYNC_1TO1`)
-Toda alta o mutación de obra exige paridad simultánea en 3 capas:
-1. `classic/data/catalogo.json`: Metadatos maestros (`slug`, `title`, `year`, `technique`, `dimensions`, `description`).
+El catálogo revisado y el recorrido deben cubrir las mismas obras.
+1. `classic/data/catalogo.json` y `classic/data/vaivenes.json` contienen los metadatos (`slug`, `title`, `year`, `technique`, `dimensions`, `description`).
 2. `classic/data/journey.json`: Secuencia de cámara (`[s["slug"] for s in scenes] == [p["slug"] for p in projects]`), `hold: 45` en hero inicial y `hold: 25` en el resto, modos `V | H | Z | E | P | F`, cada uno con su duración en `durations`.
-3. `src/artworks.ts`: Registro TypeScript con `category` restringido a `'rocks' | 'divinos' | 'kintsugi' | 'drawing'`.
 
 **Control (`tools/check_catalog_sources.py`, dentro de `npm run test:site` y al empezar `deploy.sh`):**
 - El catálogo público son las obras de `catalogo.json` más las de `classic/data/vaivenes.json` que no estén ya en él; el recorrido debe cubrir exactamente ese conjunto, sin slugs repetidos. La portada pinta solo el recorrido de entrada de `classic/data/opening.json` (de 12 a 20 obras, cierre en `game-over`) y enlaza «Ver las N obras» al índice; `/obra/` y la ficha de cada obra siguen con el catálogo entero. `journey.json` no se acorta.
 - Falla también si una redirección de `vercel.json`, un `target` del recorrido o una exposición apunta a una obra inexistente.
-- **Ningún recuento de obras se escribe a mano.** El `index.html` de la SPA usa `%OBRAS_TOTAL%`, que rellena `vite.config.ts` desde los mismos datos.
-- El registro de la SPA arrastra una deuda anotada en el propio control (obras fuera de catálogo, dos sin registrar y un slug repetido): no puede crecer, y al resolver una entrada se borra de la lista.
-- **Imágenes limpias:** falla si un JPEG, WebP o PNG de `classic/images`, `classic/assets` o `public/` lleva GPS (en el EXIF o en el XMP), o el pie, el lugar o el enlace que `tools/descargar_albumes_facebook.py` incrusta en cada foto del archivo. Al importar una foto de `raw_artworks_facebook/`, limpiarla antes con `exiftool -gps:all= -iptc:all= -xmp:all= -overwrite_original` y registrar su sha256 nuevo. El build vuelve a copiar un original cuando la fuente es más reciente que la copia publicada.
+- Los recuentos se calculan a partir del catálogo al generar las páginas.
+- **Imágenes limpias:** falla si un JPEG, WebP o PNG de `classic/images` o `classic/assets` lleva GPS (en el EXIF o en el XMP), o el pie, el lugar o el enlace que `tools/descargar_albumes_facebook.py` incrusta en cada foto del archivo. Al importar una foto de `raw_artworks_facebook/`, limpiarla antes con `exiftool -gps:all= -iptc:all= -xmp:all= -overwrite_original` y registrar su sha256 nuevo. El build vuelve a copiar un original cuando la fuente es más reciente que la copia publicada.
 
 **Descripción de cada obra:** su relato (`story`); si el relato es solo una ficha técnica («Ficha técnica: …») o tiene menos de 90 caracteres, el texto alternativo de la obra (`work_alt`: título, técnica, soporte y autora), que no se repite entre obras y ya está traducido. Al pasar de obra dentro de la galería, `app.js` vuelve a poner el relato en esas etiquetas; al buscador le llega la del HTML.
 
@@ -83,7 +80,6 @@ Toda alta o mutación de obra exige paridad simultánea en 3 capas:
 - La música se funde al ocultar la pestaña y vuelve al regresar; si el visitante la paró, no vuelve sola.
 - **Música al primer clic (2026-11-18):** el primer clic real en cualquier parte de cualquier página inicia la banda sonora, salvo silencio guardado. Se escucha en captura en `window`, antes del filtro de la ráfaga; los clics de scripts no cuentan. El control de reproducción inicia, pausa o reanuda y recuerda la elección: los clics posteriores no revierten el silencio. El control de reproducción y las entradas explícitas deciden una sola vez y funcionan también durante la ráfaga. El hero conserva «Entrar con música» y «Entrar en silencio»; `document` recibe `naroa:enter-gallery` (`detail.sound`: `true`, `false` o `null` para respetar la preferencia). `localStorage['naroa-score-preference']` recuerda `on`/`off`; no se crea `AudioContext` antes del gesto.
 - El volumen se comparte entre la entrada de portada y «Volumen y créditos» del menú. Cambiarlo no inicia la música ni altera la pausa. El primer arranque funde en 2,2 s y la reanudación en 0,75 s. El fundido de pausa manual dura 0,28 s.
-- `src/utils/audio.ts` pertenece a la SPA y conserva su propio motor.
 
 ### 4. Transiciones de Ruptura (Glitch) y Bucle Ouroboros
 - Las transiciones terminales emplean aberración cromática RGB (`#ff0055` / `#00f0ff`), jitter horizontal y un halo cian y magenta en la sombra de la escena (`.is-glitching .art-shade`), cerrando el bucle hacia el origen (`change(0)`).
@@ -225,7 +221,7 @@ El gesto lateral del trackpad o del dedo pasa a la obra contigua en el mismo doc
 
 ### 12. Credenciales de contenido de las fotos de obra (`INV_C2PA_PROVENANCE`)
 1. **Firma propia, dicho como es:** el build firma con C2PA cada foto de obra que publica (originales en `/images/…` y variantes en `/immersive/media/`, menos las miniaturas `-thumb`). Firma una CA de procedencia de Naroa (`classic/data/c2pa-ca.pem`, pública) que no está en la lista de confianza de C2PA: esa lista solo certifica productos evaluados, no webs. Los verificadores públicos la enseñan como firmante no reconocido, y el enlace lo dice: «Credenciales de la foto, firmadas por esta web». Las fotos que no son de obra (el retrato del umbral, su guiño, menú, trayectoria) no se firman, ni las hojas de miniaturas de la ráfaga de llegada (§7).
-2. **Qué declara cada foto:** la fuente del archivo como ingrediente (`c2pa.opened`) y, en las variantes, `c2pa.resized` y `c2pa.transcoded` con Pillow; la obra (`Iptc4xmpExt:ArtworkOrObject`: autora, título y página) y `© Naroa Gutiérrez Gil`; y `cawg.training-mining` con el entrenamiento de IA no permitido, igual que `robots.txt`. No declara cámara, fotógrafo ni ausencia de IA: no consta. Las 14 fuentes que `tools/enhance_masters.py` amplió y retocó llevan esa descripción en su ingrediente; la lista, con cómo se comprobó, está en `classic/data/procedencia.json`, y solo entra lo comprobado.
+2. **Qué declara cada foto:** la fuente del archivo como ingrediente (`c2pa.opened`) y, en las variantes, `c2pa.resized` y `c2pa.transcoded` con Pillow; la obra (`Iptc4xmpExt:ArtworkOrObject`: autora, título y página) y `© Naroa Gutiérrez Gil`; y `cawg.training-mining` con el entrenamiento de IA no permitido, igual que `robots.txt`. No declara cámara, fotógrafo ni ausencia de IA: no consta. Las 14 fuentes que se ampliaron y retocaron en la remasterización documentada llevan esa descripción en su ingrediente; la lista, con cómo se comprobó, está en `classic/data/procedencia.json`, y solo entra lo comprobado.
 3. **Solo con clave:** `NAROA_C2PA_KEY` (clave privada) y `NAROA_C2PA_CERTS` (certificado y CA), con el PEM o la ruta. Sin ellas no hay firma ni enlace, y la compilación sigue igual. Con ellas, `deploy.sh` exige `c2pa-python` (`requirements.txt`) y el build se para si la cadena no acaba en la CA publicada. Las claves viven en `~/.config/naroa-c2pa/` y nunca entran en el repositorio; `python3 tools/c2pa_sign.py claves` emite un certificado de firma nuevo (dura tres años) sin cambiar la CA, y `python3 tools/c2pa_sign.py leer <foto>` enseña y valida una credencial.
 4. **Nada toca la foto después de firmar:** cualquier recodificación, recorte o metadato posterior rompe la firma. `tools/check_immersive_site.py` valida contra la CA cada foto firmada, comprueba que cada obra enlaza a una foto firmada y que `/images/` sirve CORS (el verificador `verify.contentauthenticity.org/?source=` lo necesita; `contentcredentials.org/verify` ya no admite el parámetro y da 404, comprobado el 2026-11-17). En una carpeta de salida reutilizada, lo ya firmado no se vuelve a firmar: para cambiar el manifiesto o la clave, compilar en limpio.
 5. **La huella del catálogo es de la fuente:** el `identifier` `sha256:` del JSON-LD de cada foto es la de `catalogo.json`, la del archivo revisado; la foto servida lleva además su credencial, así que sus bytes ya no coinciden.
@@ -238,7 +234,7 @@ El gesto lateral del trackpad o del dedo pasa a la obra contigua en el mismo doc
 
 ### 14. Dos plataformas: Vercel sirve, Cloudflare Pages copia (`INV_HOSTING_PARITY`)
 1. **Quién sirve el dominio:** Vercel. Comprobado el 2026-11-17: `naroagutierrezgil.com` resuelve a `76.76.21.21` (solo DNS, sin proxy de Cloudflare), responde con `server: Vercel` y `x-vercel-id`, y el Worker de `infra/primary-domain/` (proxy hacia `naroagutierrezgil-com.pages.dev`) no está en el camino. Cloudflare Pages guarda una copia del Museo (`naroagutierrezgil-com`). El motivo son los bloqueos de LaLiga, que caen sobre IP de Cloudflare: ese día el TCP a ellas no conectaba desde esta red.
-2. **Solo se publica el Museo.** Si falta `wrangler`, Cloudflare no responde en 10 s o falla la copia, `deploy.sh` avisa y continúa con Vercel. La única función del proyecto antiguo de Pages (`naroaonline`) es redirigir todas las rutas a `https://naroagutierrezgil.com/` con un 301. La opción independiente `--redirect-legacy` publica únicamente `infra/legacy-redirect/` y termina sin tocar la caché del Museo, Vercel ni IndexNow. Las opciones del Lab se rechazan. Compruébalo con `bash scripts/test_deploy_lab.sh`.
+2. **Solo se publica el Museo.** Si falta `wrangler`, Cloudflare no responde en 10 s o falla la copia, `deploy.sh` avisa y continúa con Vercel. La única función del proyecto antiguo de Pages (`naroaonline`) es redirigir todas las rutas a `https://naroagutierrezgil.com/` con un 301. La opción independiente `--redirect-legacy` publica únicamente `infra/legacy-redirect/` y termina sin tocar la caché del Museo, Vercel ni IndexNow. Compruébalo con `pnpm run test:deploy`.
 3. **`vercel.json` manda; `_headers` se genera de él** (`tools/hosting_rules.py`, llamado por el generador) y `_redirects` sale de los mismos alias. `check_immersive_site.py` compara, archivo a archivo, las cabeceras que daría cada plataforma y las redirecciones fijas, y falla si difieren. Cómo aplica Pages su `_headers`, medido en workerd con `wrangler pages dev` el 2026-11-17: une las cabeceras repetidas de varias reglas, `! Cabecera` retira la anterior, guarda una sola regla por ruta (si se repite, la última sustituye a la primera) y añade siempre `Access-Control-Allow-Origin: *`. Por eso cada ruta retira lo que otra puso antes y el generador funde las rutas repetidas. Para repetir la medida, `wrangler` 4.122 exige `--compatibility-date` no posterior a `2026-08-18`. Un solo `*` por ruta y 100 reglas como mucho; lo que un glob no dice (los `-vN` de `/assets/`, los archivos sin hash de `/immersive/`) va como regla de ruta exacta. Una regla nueva de `vercel.json` cuyo `source` no sea `/…/(.*)`, una ruta fija o `(a|b)` no compila hasta añadirla a `GLOBS`.
 4. **Fuera de la copia:** la redirección de `www` al apex (por host) y `/api/blog` solo existían en el Worker; nada de `.deploy/` llama a `/api/blog` (solo `classic/assets/notebook.js`, que no se publica).
 
@@ -258,4 +254,4 @@ Auditado el 2026-11-18: `llms.txt`, `llms-full.txt` y `api/catalog.json` daban e
 2. **`sameAs` es «la misma persona»:** solo sus perfiles (Facebook, Instagram, el blog, YouTube `@naroarte`). Las notas de prensa que no son agenda van en el `subjectOf` del perfil de `/sobre-mi/`, con titular y medio sin traducir (§11.5); `llms-full.txt` y `api/catalog.json` listan todas, agendas incluidas, con su fecha y si es la del acto.
 3. **Las obras no llevan `offers`:** no consta cuáles están a la venta y varias son encargos que ya tienen dueño.
 4. **Cada página de galería tiene un H1 que dice qué es:** en la portada, el índice y la serie, una frase `.sr-only` con su descripción; el título de la obra en escena, que cambia con el recorrido, va en `h2[data-art-title]` (la hoja lo trata igual con `.art-bottom :is(h1,h2)`). En la página de una obra el H1 es su título, y su ficha (relato, técnica, soporte, medidas, año) va también en `<main>` como `[data-work-intro].sr-only`, la misma que abre «Sobre esta obra».
-5. **Fechas que constan:** en `feed.xml` una obra lleva su año como `dc:date` y ningún `pubDate` (no tiene fecha de publicación). Los años de `catalogo.json` no siempre son el de creación: Facebook y el blog dicen cuándo ya existía una obra, no cuándo se hizo, y no se corrigen sin confirmarlo. «La pensadora» decía 2023 y va sin año (en el lab, «2011 o antes»): con el mismo texto de ficha ya está en el álbum «Espejos del Alma» de Facebook el 14-07-2011, y el blog nombra «el lienzo "La Pensadora"» el 22-09-2015; que es la misma pieza se confirmó el 2026-11-18.
+5. **Fechas que constan:** en `feed.xml` una obra lleva su año como `dc:date` y ningún `pubDate` (no tiene fecha de publicación). Los años de `catalogo.json` no siempre son el de creación: Facebook y el blog dicen cuándo ya existía una obra, no cuándo se hizo, y no se corrigen sin confirmarlo. «La pensadora» decía 2023 y va sin año: con el mismo texto de ficha ya está en el álbum «Espejos del Alma» de Facebook el 14-07-2011, y el blog nombra «el lienzo "La Pensadora"» el 22-09-2015; que es la misma pieza se confirmó el 2026-11-18.

@@ -86,9 +86,6 @@ BENCHMARK_QUERIES = [
 
 def load_evidence_graph() -> dict[str, Any]:
     if not CATALOG_PATH.is_file():
-        fallback = REPO / "public" / "api" / "catalog.json"
-        if fallback.is_file():
-            return json.loads(fallback.read_text(encoding="utf-8"))
         raise FileNotFoundError(f"Evidence Graph not found at {CATALOG_PATH}. Run build_immersive_site.py first.")
     return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
 

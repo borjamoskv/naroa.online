@@ -85,9 +85,8 @@ respond to interaction. Reduced-motion preferences disable these enhancements. A
 and a reduced-motion alternative remain available. Native dialogs manage focus
 for the menu, catalogue, artwork details and photo viewer.
 
-`deploy.sh --build-only` assembles the immersive portfolio and the existing React
-laboratory. The public portfolio deployment uses `.deploy/`; the laboratory
-continues to use `dist/`. The Cloudflare and Vercel project identities are kept.
+`./deploy.sh --build-only` builds and tests the portfolio in `.deploy/`.
+The build writes the social cards, sitemap, feed and catalog API to that output directory.
 
 ## Optional soundtrack
 

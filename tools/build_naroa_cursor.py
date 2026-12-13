@@ -138,7 +138,7 @@ def save_cur(img_rgba, path, hotspot_x, hotspot_y):
         f.write(png_bytes)
 
 def generate():
-    target_dirs = ['classic/assets/cursors', 'public/assets/cursors', '.deploy/assets/cursors']
+    target_dirs = ['classic/assets/cursors']
     for d in target_dirs:
         os.makedirs(d, exist_ok=True)
         

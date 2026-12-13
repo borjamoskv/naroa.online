@@ -4,9 +4,7 @@
 El catálogo público sale de dos archivos (`catalogo.json` y las obras de
 `vaivenes.json`) ordenados por `journey.json`. Este control falla cuando esas
 fuentes dejan de coincidir, cuando hay slugs repetidos, cuando una redirección
-o una exposición apunta a una obra que no existe, cuando vuelve a escribirse un
-recuento a mano en el `index.html` de la SPA, cuando el registro de la SPA
-(`src/artworks.ts`) se aleja del catálogo más de lo ya anotado o cuando una
+o una exposición apunta a una obra que no existe o cuando una
 imagen publicable lleva GPS o el pie, el lugar o el enlace de Facebook.
 """
 import json
@@ -19,26 +17,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 DATA = REPO / "classic" / "data"
 
-# Deuda conocida del registro de la SPA a 2026-11-11. No es una lista de permisos:
-# solo impide que la diferencia crezca. Al resolver una entrada, se borra de aquí.
-SPA_FUERA_DE_CATALOGO = {
-    "asucar-celia-cruz", "autorretrato-naroa", "cantinflas-i", "cantinflas-kintsugi",
-    "divinos-amy", "divinos-johnny", "divinos-marilyn", "divinos-vaivenes-politena",
-    "en-caja", "espejo-del-alma", "hacer-el-indio", "hammock-in-tin",
-    "marian-de-miranda-luciendo-la-pantorrilla", "paul-rocks", "roisin-tartan",
-    "sardine-tin-collage", "summer-monroe",
-}
-SPA_SIN_REGISTRAR = {"cantinflowers", "roisin"}
-SPA_REPETIDOS = {"la-famiglia"}
-SPA_CATEGORIAS = {"rocks", "divinos", "kintsugi", "drawing"}
-
-RECUENTO_A_MANO = re.compile(r"\b\d+\s+(?:obras|retratos|piezas)\b", re.IGNORECASE)
-
-# Carpetas que se publican tal cual: el museo copia de classic/images lo que enlaza
-# cada ficha y el lab sube public/ entero. Ninguna imagen de ahí puede llevar la
-# ubicación de la cámara ni el pie, el lugar o el enlace que el script de descarga
-# de Facebook escribe en cada foto.
-IMAGENES_PUBLICADAS = ("classic/images", "classic/assets", "public")
+# Revisa los originales y los recursos que puede publicar el Museo.
+IMAGENES_PUBLICADAS = ("classic/images", "classic/assets")
 XMP_DE_FACEBOOK = (b"facebook.com", b"photoshop:City", b"<dc:description", b"dc:description=")
 XMP_CON_GPS = (b"exif:GPSLatitude", b"exif:GPSLongitude")   # Lightroom y Photoshop la copian aquí
 
@@ -195,26 +175,6 @@ def check():
         if target:
             need(target.group(1) in known, f"vercel.json redirige a una obra inexistente: {rule['source']} → {rule['destination']}")
 
-    root_html = (REPO / "index.html").read_text()
-    by_hand = sorted(set(match.group(0) for match in RECUENTO_A_MANO.finditer(root_html)))
-    need(not by_hand, f"index.html lleva recuentos escritos a mano {by_hand}: usa %OBRAS_TOTAL% (lo rellena vite.config.ts)")
-    need("%OBRAS_TOTAL%" in root_html, "index.html ya no usa %OBRAS_TOTAL%")
-
-    registry = (REPO / "src" / "artworks.ts").read_text()
-    spa = re.findall(r"^\s*slug:\s*'([^']+)'", registry, flags=re.MULTILINE)
-    categories = set(re.findall(r"^\s*category:\s*'([^']+)'", registry, flags=re.MULTILINE))
-    need(categories <= SPA_CATEGORIAS, f"src/artworks.ts usa categorías fuera de las cuatro admitidas: {sorted(categories - SPA_CATEGORIAS)}")
-    extra = set(spa) - known
-    missing = known - set(spa)
-    twice = set(repeated(spa))
-    need(extra <= SPA_FUERA_DE_CATALOGO, f"src/artworks.ts registra obras que no están en el catálogo: {sorted(extra - SPA_FUERA_DE_CATALOGO)}")
-    need(missing <= SPA_SIN_REGISTRAR, f"src/artworks.ts no registra obras del catálogo: {sorted(missing - SPA_SIN_REGISTRAR)}")
-    need(twice <= SPA_REPETIDOS, f"src/artworks.ts repite slugs: {sorted(twice - SPA_REPETIDOS)}")
-    for label, noted, live in (("fuera de catálogo", SPA_FUERA_DE_CATALOGO, extra), ("sin registrar", SPA_SIN_REGISTRAR, missing), ("repetidos", SPA_REPETIDOS, twice)):
-        need(noted <= live, f"la deuda anotada «{label}» ya está resuelta para {sorted(noted - live)}: bórrala de tools/check_catalog_sources.py")
-    if extra or missing or twice:
-        notes.append(f"deuda del registro de la SPA: {len(extra)} obras fuera de catálogo, {len(missing)} sin registrar, {len(twice)} slug repetido")
-
     revisadas = 0
     for folder in IMAGENES_PUBLICADAS:
         for path in sorted((REPO / folder).rglob("*")):
@@ -231,7 +191,7 @@ def check():
         for message in errors:
             print("  ·", message)
         sys.exit(1)
-    print(f"PASS: {len(works)} obras; catálogo, recorrido, exposiciones y redirecciones coinciden, y el registro de la SPA no se aleja más de lo anotado.")
+    print(f"PASS: {len(works)} obras; catálogo, recorrido, exposiciones y redirecciones coinciden.")
     for message in notes:
         print("  nota:", message)
 

@@ -18,7 +18,6 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_PAYLOAD = REPO / ".deploy" / "indexnow.json"
-FALLBACK_PAYLOAD = REPO / "public" / "indexnow.json"
 
 ENDPOINTS = {
     "indexnow": "https://api.indexnow.org/indexnow",
@@ -28,7 +27,7 @@ ENDPOINTS = {
 
 
 def load_payload(path: Path | None = None) -> dict[str, Any]:
-    target = path or (DEFAULT_PAYLOAD if DEFAULT_PAYLOAD.is_file() else FALLBACK_PAYLOAD)
+    target = path or DEFAULT_PAYLOAD
     if not target.is_file():
         raise FileNotFoundError(f"IndexNow payload file not found: {target}. Run tools/build_immersive_site.py first.")
     with open(target, "r", encoding="utf-8") as f:
