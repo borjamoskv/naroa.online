@@ -95,7 +95,7 @@ export function NavigationPill({
           margin: '0 auto',
         }}
       >
-        {/* LOGO NAROA.ONLINE + MICRO-CONTADOR CURATORIAL */}
+        {/* LOGO DEL LAB + MICRO-CONTADOR CURATORIAL */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
           <a
             href="#/"
@@ -120,12 +120,12 @@ export function NavigationPill({
                 letterSpacing: '0.14em',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '2px',
+                gap: '0.32em',
                 lineHeight: 1,
               }}
             >
               <span>NAROA</span>
-              <span style={{ color: '#D4AF37' }}>.ONLINE</span>
+              <span style={{ color: '#D4AF37' }}>LAB</span>
             </div>
             <span
               style={{

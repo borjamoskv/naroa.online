@@ -47,7 +47,7 @@ export function HauteDock({
           pointerEvents: 'none',
         }}
       >
-        {/* LOGO NAROA.ONLINE + SUBTÍTULO EXPERIMENTAL + CONTADOR */}
+        {/* LOGO DEL LAB + SUBTÍTULO EXPERIMENTAL + CONTADOR */}
         <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: '14px' }}>
           <a
             href="#/lab"
@@ -72,12 +72,12 @@ export function HauteDock({
                 letterSpacing: '0.14em',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '2px',
+                gap: '0.32em',
                 textShadow: '0 2px 10px rgba(0,0,0,0.8)',
               }}
             >
               <span>NAROA</span>
-              <span style={{ color: '#D4AF37' }}>.ONLINE</span>
+              <span style={{ color: '#D4AF37' }}>LAB</span>
             </div>
             <span
               style={{
