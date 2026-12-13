@@ -309,7 +309,7 @@ fi
 
 # ── 6. Deploy a Cloudflare Pages ─────────────────────────────
 if [ "$MODE" = "build-only" ]; then
-  ok "Build completado en .deploy/ y dist/ (Modo --build-only)"
+  ok "Compilación completada ($TARGET, --build-only)"
   exit 0
 fi
 
@@ -369,6 +369,11 @@ else
       cf_note "el Lab NO se actualizó (wrangler falló)"
     fi
   fi
+fi
+
+# El Lab se sirve solo en Pages. El resto de los pasos afectan al Museo.
+if [ "$TARGET" = "lab" ]; then
+  exit 0
 fi
 
 # ── 7. Purga de Caché Global en Cloudflare Edge ──────────────
