@@ -15,7 +15,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const MONTH_TITLES = ['Urtarrila', 'Otsaila', 'Martxoa', 'Apirila', 'Maiatza', 'Ekaina', 'Uztaila', 'Abuztua', 'Iraila', 'Urria', 'Azaroa', 'Abendua'];
 
 // Still-gallery scenarios simulate a saved pause. Pass null to exercise a first visit.
-function create(route = '/', reduce = false, viewport = { width: 1024, height: 768 }, audio = null, effects = reduce ? 'off' : null, storageDenied = false, blogFetch = null, soundSettings = {}) {
+function create(route = '/', reduce = false, viewport = { width: 1024, height: 768 }, audio = null, effects = reduce ? 'off' : null, storageDenied = false, blogFetch = null, settings = {}) {
   const file = path.join(output, route.split(/[?#]/, 1)[0], 'index.html');
   let time = 0, id = 0;
   const observers = [];
@@ -33,8 +33,8 @@ function create(route = '/', reduce = false, viewport = { width: 1024, height: 7
       Object.defineProperty(w, 'innerHeight', { value: viewport.height, configurable: true });
       w.matchMedia = () => ({ matches: reduce, addEventListener() {} });
       if (effects) w.localStorage.setItem('naroa-effects', effects);
-      if (soundSettings.preference) w.localStorage.setItem('naroa-score-preference', soundSettings.preference);
-      if (soundSettings.resume) w.sessionStorage.setItem('naroa-score-on', '1');
+      if (settings.preference) w.localStorage.setItem('naroa-score-preference', settings.preference);
+      if (settings.resume) w.sessionStorage.setItem('naroa-score-on', '1');
       if (storageDenied) Object.defineProperty(w, 'localStorage', { get() { throw new Error('Storage unavailable'); } });
       if (audio) {
         w.AudioContext = audio.Context; w.fetch = audio.fetch;
@@ -88,6 +88,7 @@ function create(route = '/', reduce = false, viewport = { width: 1024, height: 7
     document.querySelector('[data-eye-portrait]').getBoundingClientRect = () => ({ top: 0, bottom: w.innerHeight, height: w.innerHeight, width: w.innerWidth, left: 0, right: w.innerWidth });
   }
   const scripts = Array.from(document.querySelectorAll('script[src]')).map(s => new URL(s.src).pathname);
+  settings.beforeScripts?.(w);
   scripts.forEach(src => w.eval(fs.readFileSync(path.join(output, src), 'utf8')));
   const find = selector => document.querySelector(selector);
   const click = selector => { const el = find(selector); assert.ok(el, selector); el.focus(); el.click(); };
@@ -201,6 +202,39 @@ async function eyeMatch(ui, base, points) {
   });
 }
 
+// Arm the same canvas as the inline script, but keep the first bitmap pending until we release it.
+async function checkBurst(spec, width, limit, skip = false) {
+  const requests = [];
+  let release;
+  const first = new Promise(resolve => { release = resolve; });
+  const page = create('/', false, { width, height: 900 }, null, null, false, null, {
+    beforeScripts(w) {
+      w.document.documentElement.classList.add('burst-pending');
+      w.HTMLCanvasElement.prototype.getContext = function () { return this.matches('.hero-burst') ? {} : null; };
+      w.createImageBitmap = () => first;
+      w.fetch = async (url, options) => {
+        if (!spec.sheets.some(sheet => sheet.src === url)) return { ok: false };
+        requests.push({ url, signal: options.signal });
+        return { ok: true, blob: async () => ({}) };
+      };
+    }
+  });
+  assert.deepEqual(requests.map(r => r.url), [spec.sheets[0].src], 'Only the catalogue sheet starts before the first decode');
+  if (skip) page.key('Shift');
+  release({});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.length, skip ? 1 : Math.min(limit, spec.sheets.length));
+  assert.equal(new Set(requests.map(r => r.url)).size, requests.length);
+  if (!skip) {
+    assert.equal(page.w.sessionStorage.getItem('naroa-burst'), '1');
+    page.key('Shift');
+  } else {
+    assert.equal(page.find('.hero-burst'), null, 'A late bitmap cannot restart a skipped burst');
+  }
+  assert.ok(requests.every(r => r.signal.aborted), 'Leaving the burst cancels pending requests');
+  page.dom.window.close();
+}
+
 (async () => {
   const ui = create(); await ui.flush();
   const works = ui.w.NAROA_CATALOG.projects;
@@ -254,13 +288,19 @@ async function eyeMatch(ui, base, points) {
   assert.match(ui.find('.art-see-all').textContent, new RegExp(String(works.length)), 'The homepage links to the full catalogue');
   // Ráfaga de llegada (§7): el recuento sale de las hojas y, donde no se arma (aquí no corre el script en línea), el umbral recibe como siempre.
   const burst = ui.w.NAROA_CATALOG.burst;
-  if (burst) assert.equal(burst.count, burst.sheets.reduce((n, sheet) => n + sheet.count, 0), 'The arrival burst counts its own sheets');
+  if (burst) {
+    assert.equal(burst.count, burst.sheets.reduce((n, sheet) => n + sheet.count, 0), 'The arrival burst counts its own sheets');
+    await checkBurst(burst, 1440, 3);
+    await checkBurst(burst, 390, 2);
+    await checkBurst(burst, 1440, 3, true);
+  }
   assert.equal(ui.find('.hero-burst'), null, 'No arrival burst canvas unless the home armed it');
   assert.equal(/burst-(pending|on)/.test(ui.w.document.documentElement.className), false, 'The threshold is never left waiting for a burst that will not run');
   assert.equal(ui.find('[data-hero-threshold]').style.visibility, 'visible');
   assert.equal(Number(ui.find('[data-hero-threshold]').style.opacity), 1);
   assert.equal(ui.find('[data-threshold-plane]').style.transform, 'scale(1.0000)');
   assert.equal(ui.find('[data-threshold-wink]').style.opacity, '0');
+  assert.match(ui.find('[data-threshold-wink] img').src, /-ojo\.webp$/, 'The welcome wink only downloads the eye');
   const mLipsOrigin = ui.find('[data-scene="0"] img').style.transformOrigin;
   assert.equal(mLipsOrigin, '50.4% 51.7%', 'Marilyn enters through her iconic lips');
   assert.ok(ui.find('[data-scene="0"] img').style.transform.includes('scale'), 'Marilyn camera unrolls smoothly from the lips');
@@ -581,6 +621,7 @@ async function eyeMatch(ui, base, points) {
   assert.equal(reduced.find('[data-hero-threshold]').style.visibility, 'visible', 'Without motion effects the artist portrait still welcomes the visitor');
   assert.equal(reduced.find('[data-threshold-plane]').style.transform, 'scale(1.0000)', 'The still portrait never zooms');
   assert.equal(reduced.find('[data-threshold-wink]').style.opacity, '0', 'The still portrait does not wink');
+  assert.equal(reduced.find('[data-threshold-wink] img').hasAttribute('src'), false, 'A paused visit skips the eye download');
   reduced.click('.art-gallery-trigger'); await reduced.flush();
   assert.equal(reduced.find('#work-gallery-dialog').open, false, 'Tapping the welcome portrait enters the gallery instead of opening the sheet of a work not yet seen');
   assert.equal(reduced.find('[data-hero-threshold]').style.visibility, 'hidden', 'The still portrait gives way to the first work');
@@ -592,6 +633,22 @@ async function eyeMatch(ui, base, points) {
   assert.equal(reduced.find('[data-scene="1"] img').style.transform, '');
   assert.equal(reduced.find('[data-kinetic-title]').textContent, '');
   assert.equal(reduced.find('[data-art-copy]').style.opacity, '1'); reduced.dom.window.close();
+
+  const rotated = create('/', false, { width: 390, height: 844 }, null, 'off', false, null, {
+    beforeScripts(w) { w.sessionStorage.setItem('naroa-toma', '0'); }
+  });
+  const portraitImage = rotated.find('.hero-threshold-portrait');
+  const eyeMask = rotated.find('[data-threshold-wink]');
+  assert.equal(parseFloat(portraitImage.style.width), 390);
+  assert.equal(eyeMask.style.width, portraitImage.style.width);
+  Object.defineProperty(rotated.w, 'innerWidth', { value: 1440 });
+  rotated.w.dispatchEvent(new rotated.w.Event('resize'));
+  assert.equal(portraitImage.style.width, '', 'The desktop frame releases the mobile width');
+  assert.equal(eyeMask.style.width, '', 'The mask returns to the same desktop frame');
+  assert.match(portraitImage.sizes, /100vw/);
+  rotated.click('[data-effects]');
+  assert.match(rotated.find('[data-threshold-wink] img').src, /-ojo\.webp$/, 'Enabling effects loads the eye');
+  rotated.dom.window.close();
 
   const effectsUI = create('/', true, undefined, null, null); await effectsUI.flush();
   assert.equal(effectsUI.find('[data-effects]').textContent, 'Pausar efectos');

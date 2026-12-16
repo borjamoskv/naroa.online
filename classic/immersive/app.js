@@ -111,6 +111,9 @@
     const active = !reduced.matches;
     document.documentElement.classList.toggle('motion-opt-in', effectsPage && active);
     document.documentElement.classList.toggle('motion-off', galleryPage && !active);
+    // El ojo solo se necesita si hay guiño, también al reactivar los efectos.
+    const eye = active && $('[data-threshold-wink] img[data-src]');
+    if (eye) { eye.src = eye.dataset.src; eye.removeAttribute('data-src'); }
     // Encargos sin efectos: el recorrido horizontal se conserva, en seco (ver .motion-calm en app.css).
     document.documentElement.classList.toggle('motion-calm', effectsPage && !galleryPage && !active);
     $$('[data-effects]').forEach(button => {
@@ -158,6 +161,7 @@
     if (painted && toma) toma = 0;
     threshold.dataset.toma = String(toma);
     const wink = $('.hero-threshold-wink', threshold), imgs = [portrait, wink].filter(Boolean);
+    const defaultSizes = portrait.sizes;
     function frame() {
       const W = threshold.clientWidth || innerWidth, H = threshold.clientHeight || innerHeight;
       if (!W || !H) return;
@@ -168,23 +172,28 @@
         dw = IW * c; dh = IH * c; left = (W - dw) / 2;
         const spare = Math.max(0, (H - dh) / 2);
         top = spare - Math.min(64, Math.max(0, spare - 28));
-        for (const img of imgs) {
-          Object.assign(img.style, { inset: 'auto', left: `${left.toFixed(1)}px`, top: `${top.toFixed(1)}px`, width: `${dw.toFixed(1)}px`, height: `${dh.toFixed(1)}px`, maxWidth: 'none', maxHeight: 'none', objectFit: 'fill', transform: 'none' });
-          img.sizes = `${Math.ceil(dw)}px`;
-        }
       } else if (toma) {
         const [vx, vy, zoom] = TOMAS[toma], c = Math.max(W / IW, H / IH) * zoom;
         dw = IW * c; dh = IH * c;
         left = Math.min(0, Math.max(W - dw, vx * W - LENS[0] * dw));
         top = Math.min(0, Math.max(H - dh, vy * H - LENS[1] * dh));
-        for (const img of imgs) {
-          Object.assign(img.style, { inset: 'auto', left: `${left.toFixed(1)}px`, top: `${top.toFixed(1)}px`, width: `${dw.toFixed(1)}px`, height: `${dh.toFixed(1)}px`, maxWidth: 'none', maxHeight: 'none', objectFit: 'fill' });
-          img.sizes = `${Math.ceil(dw)}px`;
-        }
       } else {
         // La toma de siempre: object-fit cover con object-position 50% 38% (app.css).
         const c = Math.max(W / IW, H / IH);
         dw = IW * c; dh = IH * c; left = (W - dw) * 0.5; top = (H - dh) * 0.38;
+      }
+      if (W < 760 || toma) {
+        const box = {
+          inset: 'auto', left: `${left.toFixed(1)}px`, top: `${top.toFixed(1)}px`,
+          width: `${dw.toFixed(1)}px`, height: `${dh.toFixed(1)}px`, maxWidth: 'none', maxHeight: 'none',
+          objectFit: 'fill', transform: W < 760 ? 'none' : ''
+        };
+        for (const img of imgs) Object.assign(img.style, box);
+        portrait.sizes = `${Math.ceil(dw)}px`;
+      } else if (portrait.style.width) {
+        // Al volver de móvil a la toma 0, el retrato y su máscara recuperan juntos la caja del CSS.
+        for (const img of imgs) Object.assign(img.style, { inset: '', left: '', top: '', width: '', height: '', maxWidth: '', maxHeight: '', objectFit: '', transform: '' });
+        portrait.sizes = defaultSizes;
       }
       const at = ([x, y]) => [(left + x * dw) / W * 100, (top + y * dh) / H * 100];
       // La máscara del guiño se mide sobre la caja de la propia imagen: en la toma 0 es la pantalla; en las demás, la foto entera.
@@ -216,7 +225,7 @@
     const drop = () => root.classList.remove('burst-pending', 'burst-on');
     if (!root.classList.contains('burst-pending')) return null;
     if (!threshold || !spec?.sheets?.length || reduced.matches || scrollY > 2 || navigator.connection?.saveData
-      || typeof createImageBitmap !== 'function' || typeof fetch !== 'function') { drop(); return null; }
+      || typeof createImageBitmap !== 'function' || typeof fetch !== 'function' || typeof AbortController !== 'function') { drop(); return null; }
     root.classList.add('burst-on');
     const canvas = document.createElement('canvas');
     canvas.className = 'hero-burst';
@@ -226,8 +235,9 @@
     if (!ctx) { canvas.remove(); drop(); return null; }
     const small = Math.min(innerWidth, innerHeight) < 760;
     const dpr = Math.min(devicePixelRatio || 1, small ? 1.5 : 2);
-    // Un móvil o un equipo con poca memoria se queda con las dos primeras hojas, que empiezan por el catálogo.
-    const sheets = small || (navigator.deviceMemory || 8) < 4 ? spec.sheets.slice(0, 2) : spec.sheets;
+    const limited = small || (navigator.deviceMemory || 8) < 4;
+    const downloads = new AbortController();
+    const gestures = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
     const [tw, th] = spec.tile, bitmaps = [], pool = [], queue = [], cards = [];
     const DENSITY = small ? 170 : 250, SPAWN_UNTIL = 2.05, REVEAL_AT = 2.72, LAST = 3.4, STEP = 1 / 120;
     const ease = x => x * x * (3 - 2 * x);
@@ -249,10 +259,16 @@
       // Muchas imágenes pequeñas, nunca un destello a pantalla completa: de cerca una tarjeta ocupa un 5 % de la pantalla.
       far = Math.sqrt(W * H) * 0.0125;
     }
+    function shuffle(items) {
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+    }
     function next() {
       if (!queue.length) {
         queue.push(...pool);
-        for (let i = queue.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [queue[i], queue[j]] = [queue[j], queue[i]]; }
+        shuffle(queue);
       }
       return queue.pop();
     }
@@ -326,7 +342,6 @@
       measure();
       started = performance.now();
       raf = requestAnimationFrame(frame);
-      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(type => addEventListener(type, reveal, { passive: true, capture: true, once: true }));
       addEventListener('click', swallow, true);
       addEventListener('resize', measure, { passive: true });
     }
@@ -341,6 +356,8 @@
       if (state === 'done') return;
       const waiting = state === 'wait';
       state = 'done';
+      downloads.abort();
+      gestures.forEach(type => removeEventListener(type, reveal, true));
       ended = performance.now();
       drop();
       // El retrato se abre desde la lente (iris); donde el navegador no sabe animarlo, el lienzo se funde.
@@ -363,16 +380,42 @@
       bitmaps.splice(0).forEach(bitmap => bitmap.close?.());
       pool.length = queue.length = cards.length = 0;
     }
-    sheets.forEach(sheet => fetch(sheet.src).then(response => response.ok ? response.blob() : Promise.reject()).then(createImageBitmap).then(bitmap => {
+    async function loadSheet(sheet) {
+      const response = await fetch(sheet.src, { signal: downloads.signal });
+      if (!response.ok) return;
+      const bitmap = await createImageBitmap(await response.blob());
       if (state === 'done') { bitmap.close?.(); return; }
       bitmaps.push(bitmap);
-      const fresh = [];
-      for (let i = 0; i < sheet.count; i++) fresh.push({ sheet: bitmap, x: (i % spec.cols) * tw, y: Math.floor(i / spec.cols) * th });
-      pool.push(...fresh);
-      // Una hoja que llega con la ráfaga en marcha entra barajada en lo que queda por salir.
-      for (const item of fresh) queue.splice(Math.floor(Math.random() * (queue.length + 1)), 0, item);
+      for (let i = 0; i < sheet.count; i++) {
+        const tile = { sheet: bitmap, x: (i % spec.cols) * tw, y: Math.floor(i / spec.cols) * th };
+        pool.push(tile);
+        queue.push(tile);
+      }
+      // Mezclar solo las pendientes con las nuevas, sin insertar cada tarjeta en mitad de la cola.
+      shuffle(queue);
       start();
-    }).catch(() => {}));
+    }
+    async function loadBurst() {
+      // Mismo reloj que frame(): ni a la densidad máxima pueden salir más tarjetas.
+      let distance = 0;
+      for (let t = 0; t < SPAWN_UNTIL; t += STEP) distance += speed(t) * STEP;
+      let needed = Math.ceil(distance * DENSITY);
+      const [catalog, ...others] = spec.sheets;
+      if (!limited) shuffle(others);
+      // La primera hoja tiene todo el ancho de banda hasta que arranca la animación.
+      for (const sheet of limited ? spec.sheets.slice(0, 2) : [catalog, ...others]) {
+        if (downloads.signal.aborted || needed <= 0) break;
+        const loading = loadSheet(sheet).catch(() => {});
+        if (state === 'wait') {
+          await loading;
+          if (!pool.length) continue;
+        }
+        needed -= sheet.count;
+      }
+      if (state === 'wait') reveal();
+    }
+    gestures.forEach(type => addEventListener(type, reveal, { passive: true, capture: true }));
+    loadBurst();
     // Si la primera hoja no está a tiempo, no se hace esperar a nadie delante de una pantalla negra.
     setTimeout(() => { if (state === 'wait') reveal(); }, 1200);
     // La interfaz no se retira a contemplar hasta que el retrato lleva a la vista lo que cualquier obra.

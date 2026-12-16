@@ -426,7 +426,23 @@ def build(output, minify=True):
     if unmeasured:
         print(f"Índice: {len(unmeasured)} obra(s) sin mirada medida sobre su portada (banda centrada): {', '.join(unmeasured)}")
     portrait = derivative("/images/sobre-mi/naroa-monoculo.jpg", 3468, quality=82)
-    portrait_wink = derivative("/images/sobre-mi/naroa-monoculo-guino.png", 3468, quality=80)
+    # Cada máscara del guiño necesita solo una zona del retrato. La huella incluye el encuadre.
+    ai_wink_original = "/images/sobre-mi/naroa-monoculo-guino.png"
+    wink_source = SOURCE / ai_wink_original.lstrip("/")
+    wink_hash = hashlib.sha256(wink_source.read_bytes())
+
+    def wink_crop(box):
+        digest = wink_hash.copy()
+        digest.update(repr(box).encode())
+        name = f"naroa-monoculo-guino-{digest.hexdigest()[:12]}-ojo.webp"
+        if not (media / name).exists():
+            with Image.open(wink_source) as original:
+                assert original.size == (2201, 3468), "El recorte del guiño está medido sobre el retrato de 2201 × 3468"
+                original.convert("RGB").crop(box).save(media / name, "WEBP", quality=92, method=6)
+        return "/immersive/media/" + name
+
+    # Centro WINK (60,5 %, 39,1 %) y radios del umbral (12,25 %, 3,5 %) en app.js.
+    threshold_wink = wink_crop((1062, 1235, 1602, 1478))
     cantinflowers = derivative("/images/trayectoria/cantinflowers.jpg")
     assert [scene["slug"] for scene in journey["scenes"]] == [p["slug"] for p in projects], "Camera score must cover the ordered catalogue exactly"
     assert all(scene["mode"] in journey["durations"] for scene in journey["scenes"])
@@ -461,14 +477,12 @@ def build(output, minify=True):
         return ", ".join(entries)
 
     portrait_srcset = width_srcset("/images/sobre-mi/naroa-monoculo.jpg", portrait)
-    portrait_wink_srcset = width_srcset("/images/sobre-mi/naroa-monoculo-guino.png", portrait_wink)
     # Full-bleed cover: a tall phone is height-bound (x0.9 = the 10% upscale tolerance of app.js).
     portrait_sizes = "(max-width: 760px) 100vw, (max-aspect-ratio: 2201/3468) min(1100px, calc(100vh * 0.5712)), min(1280px, calc(90vw + 2px))"
     menu_portrait = derivative("/images/sobre-mi/naroa-monoculo.jpg", 900)
     menu_portrait_wink = derivative("/images/sobre-mi/naroa-monoculo-guino.png", 900)
     # El guiño está hecho con IA (§7): se sirve en sus variantes, siempre con el aviso al lado; el PNG entero
     # no se publica suelto en /images/, donde nadie lo enlaza y se vería sin aviso.
-    ai_wink_original = "/images/sobre-mi/naroa-monoculo-guino.png"
     originals.discard(ai_wink_original)
     menu_flowers = derivative("/images/trayectoria/cantinflowers.jpg", 900)
     menu_img_luz = derivative("/images/menu/menu-01-luz.jpg", 900)
@@ -1319,7 +1333,7 @@ def build(output, minify=True):
         )
         threshold_html = ""
         if threshold_page:
-            threshold_html = f'''<div class="hero-threshold" data-hero-threshold data-threshold-enter><div class="hero-threshold-plane" data-threshold-plane><img class="hero-threshold-portrait" src="{portrait}" srcset="{portrait_srcset}" sizes="{portrait_sizes}" width="2201" height="3468" alt="Naroa Gutiérrez Gil con chistera y monóculo en el umbral del estudio, en una fotografía de 2015; el guiño que hace está hecho con IA" fetchpriority="high" decoding="sync"><img class="hero-threshold-wink" data-threshold-wink src="{portrait_wink}" srcset="{portrait_wink_srcset}" sizes="{portrait_sizes}" width="2201" height="3468" alt="Guiño de bienvenida de Naroa Gutiérrez Gil" aria-hidden="true" decoding="async" fetchpriority="low"><div class="hero-monocle-portal" data-monocle-portal><div class="hero-monocle-lens"><div class="hero-monocle-marilyn" data-monocle-marilyn></div><canvas class="hero-monocle-canvas" data-monocle-canvas width="256" height="256" aria-hidden="true"></canvas></div></div></div><div class="hero-threshold-shade"></div><div class="hero-spotlight" data-hero-spotlight></div></div><p class="threshold-ai-note" data-threshold-note aria-hidden="true">El guiño de este retrato está hecho con IA a partir de una fotografía de 2015.</p><nav class="hero-entry" data-hero-entry aria-label="Entrada a la galería"><div class="hero-entry-actions"><button type="button" class="hero-entry-primary" data-enter-gallery data-enter-sound="on">Entrar con música</button><button type="button" class="hero-entry-silent" data-enter-gallery data-enter-sound="off">Entrar en silencio</button></div><div class="hero-entry-settings">{score_volume}<button type="button" class="hero-entry-effects" data-effects aria-pressed="true">Pausar efectos</button></div></nav>'''
+            threshold_html = f'''<div class="hero-threshold" data-hero-threshold data-threshold-enter><div class="hero-threshold-plane" data-threshold-plane><img class="hero-threshold-portrait" src="{portrait}" srcset="{portrait_srcset}" sizes="{portrait_sizes}" width="2201" height="3468" alt="Naroa Gutiérrez Gil con chistera y monóculo en el umbral del estudio, en una fotografía de 2015; el guiño que hace está hecho con IA" fetchpriority="high" decoding="sync"><span class="hero-threshold-wink" data-threshold-wink aria-hidden="true"><img data-src="{threshold_wink}" width="540" height="243" alt="Guiño de bienvenida de Naroa Gutiérrez Gil" decoding="async" fetchpriority="low"></span><div class="hero-monocle-portal" data-monocle-portal><div class="hero-monocle-lens"><div class="hero-monocle-marilyn" data-monocle-marilyn></div><canvas class="hero-monocle-canvas" data-monocle-canvas width="256" height="256" aria-hidden="true"></canvas></div></div></div><div class="hero-threshold-shade"></div><div class="hero-spotlight" data-hero-spotlight></div></div><p class="threshold-ai-note" data-threshold-note aria-hidden="true">El guiño de este retrato está hecho con IA a partir de una fotografía de 2015.</p><nav class="hero-entry" data-hero-entry aria-label="Entrada a la galería"><div class="hero-entry-actions"><button type="button" class="hero-entry-primary" data-enter-gallery data-enter-sound="on">Entrar con música</button><button type="button" class="hero-entry-silent" data-enter-gallery data-enter-sound="off">Entrar en silencio</button></div><div class="hero-entry-settings">{score_volume}<button type="button" class="hero-entry-effects" data-effects aria-pressed="true">Pausar efectos</button></div></nav>'''
         # Presentación para lectores de pantalla y buscadores; no se ve ni toca el umbral (§7). En la portada,
         # el índice y la serie es el H1: el título de la obra en escena cambia con el recorrido y va en h2.
         # En la página de una obra el H1 es su título, y su ficha (la del diálogo) queda también fuera de él (§16).
@@ -1515,14 +1529,8 @@ def build(output, minify=True):
     # original photograph remains untouched and is the no-JS fallback.
     # El guiño solo se ve a través de su máscara (un 1 % del retrato): se sirve ese recorte y no
     # otra copia entera de la fotografía. La caja está en píxeles del original de 2201 × 3468.
-    wink_source = SOURCE / "images/sobre-mi/naroa-monoculo-guino.png"
     wink_box = (1157, 1284, 1520, 1545)
-    wink_name = f"naroa-monoculo-guino-{hashlib.sha256(wink_source.read_bytes() + repr(wink_box).encode()).hexdigest()[:12]}-ojo.webp"
-    if not (media / wink_name).exists():
-        with Image.open(wink_source) as wink_original:
-            assert wink_original.size == (2201, 3468), "El recorte del guiño está medido sobre el retrato de 2201 × 3468"
-            wink_original.convert("RGB").crop(wink_box).save(media / wink_name, "WEBP", quality=92, method=6)
-    portrait_wink_eye = "/immersive/media/" + wink_name
+    portrait_wink_eye = wink_crop(wink_box)
     wink_x, wink_y, wink_w, wink_h = (v * 1248 / 2201 for v in (wink_box[0], wink_box[1], wink_box[2] - wink_box[0], wink_box[3] - wink_box[1]))
     about = f'''<div class="portrait-scroll" data-portrait-scroll style="--portrait-steps:{len(projects)-1}">
 <section class="page-hero portrait-hero" data-eye-portrait>
