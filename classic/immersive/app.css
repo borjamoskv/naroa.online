@@ -4481,10 +4481,12 @@ dialog.ix .ix-plate a { margin-left: .7em; color: inherit; white-space: nowrap; 
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%23fffdf4' stroke-width='1.5' stroke-linecap='round' opacity='0.7'/%3E%3C/svg%3E") center bottom / 100% 7px no-repeat;
 }
 .hero-entry-primary::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%235fe3f2' stroke-width='1.8' stroke-linecap='round' opacity='0.95'/%3E%3C/svg%3E"); }
-.hero-entry-primary:hover, .hero-entry-silent:hover, .art-fit:is(:hover, [aria-pressed="true"]) {
+:is(.hero-entry-primary, .hero-entry-silent, .art-fit):is(:hover, :focus-visible), .art-fit[aria-pressed="true"] {
   background: none; border: 0; color: #edbca4;
 }
-.hero-entry-silent:hover::after, .art-fit:is(:hover, [aria-pressed="true"])::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%23edbca4' stroke-width='1.8' stroke-linecap='round' opacity='0.95'/%3E%3C/svg%3E"); }
+:is(.hero-entry-primary, .hero-entry-silent, .art-fit):is(:hover, :focus-visible)::after, .art-fit[aria-pressed="true"]::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 8' preserveAspectRatio='none' fill='none'%3E%3Cpath d='M1 4.6 C 19 2, 37 6.6, 57 3.2 C 77 0.8, 92 5.4, 109 3' stroke='%23edbca4' stroke-width='1.8' stroke-linecap='round' opacity='0.95'/%3E%3C/svg%3E");
+}
 .art-fit { text-shadow: 0 1px 10px #000c; }
 @media (max-width: 760px) {
   .hero-entry-actions { display: flex; justify-content: space-between; gap: 1rem; }
