@@ -430,6 +430,9 @@ html.motion-off .hero-monocle-marilyn{opacity:.96;mix-blend-mode:normal}
   .hero-entry-settings { width: 100%; justify-content: space-between; gap: .75rem; }
   .hero-entry .hero-entry-effects { text-align: right; }
 }
+.hero-threshold.is-crossing {
+  mask-image: radial-gradient(circle at var(--lens-x) var(--lens-y), rgb(0 0 0 / var(--lens-veil)) 4vmin, #000 55vmax);
+}
 .hero-threshold-plane{position:absolute;inset:0;transform-origin:var(--lens-x) var(--lens-y);will-change:transform;transform-style:preserve-3d;rotate:x var(--hero-rx,0deg);translate:calc(var(--hero-mx,0)*-14px) calc(var(--hero-my,0)*-10px) 0}
 .hero-threshold-portrait,.hero-threshold-wink{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;transform:rotateY(var(--hero-ry,0deg)) scale(1.02)}
 .hero-threshold-wink>img{position:absolute;left:var(--wink-x);top:var(--wink-y);transform:translate(-50%,-50%);width:calc(2 * var(--wink-rx));height:calc(2 * var(--wink-ry));max-width:none;max-height:none}

@@ -4491,6 +4491,9 @@
         nameTrigger();
         // Pasado el retrato, sus animaciones infinitas se detienen (app.css).
         heroThreshold.classList.toggle('is-passed', state.fit || pose.distance >= 0.36);
+        // La obra asoma primero por el cristal. Fuera del cruce evitamos la capa de máscara.
+        const crossing = !state.fit && !state.quiet && !reduced.matches && pose.distance > 0.36 * 0.45 && pose.distance < 0.36;
+        heroThreshold.classList.toggle('is-crossing', crossing);
         if (state.fit || state.quiet || pose.distance >= 0.36) {
           heroThreshold.style.visibility = 'hidden';
           heroThreshold.style.opacity = '0';
@@ -4512,6 +4515,7 @@
           const t = smooth(tRaw);
           const scale = Math.exp(Math.log(7.2) * t);
           const fade = 1 - smooth((tRaw - 0.45) / 0.55);
+          if (crossing) heroThreshold.style.setProperty('--lens-veil', (1 - smooth((tRaw - 0.45) / 0.34)).toFixed(4));
           const splitCurtain = smooth(clamp(tRaw / 0.72, 0, 1));
           const skewDeg = Math.sin(tRaw * Math.PI) * -14;
           const letterEm = splitCurtain * 0.28;
