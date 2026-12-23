@@ -35,8 +35,9 @@ pnpm run test:site
 The build creates `.deploy/` without changing the reviewed source catalogue or
 original images. It includes the existing canonical routes, all artwork pages,
 the Vaivenes series, a searchable index, photo viewer, responsive editorial
-pages, aliases, sitemap and a 404 page. Optimized derivatives and client assets
-use content-based filenames. Original public image paths remain available.
+pages, aliases, sitemap and a 404 page. Client assets use content-based
+filenames; optimized derivatives are named after their source photograph and
+their encoder settings. Original public image paths remain available.
 
 The exhibition loads the current artwork and its neighbours rather than eagerly
 decoding every photograph. Scroll uses the browser’s native vertical movement and inertia. A sticky
