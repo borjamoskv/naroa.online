@@ -3,6 +3,17 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
+// dispatchEvent always clears isTrusted. JSDOM's own dispatcher is the only way to act as a real visitor.
+const { fireAnEvent } = require('jsdom/lib/jsdom/living/helpers/events');
+const { implForWrapper } = require('jsdom/lib/jsdom/living/generated/utils');
+const trustedEvents = {
+  wheel: require('jsdom/lib/jsdom/living/generated/WheelEvent'),
+  keydown: require('jsdom/lib/jsdom/living/generated/KeyboardEvent'),
+  touchend: require('jsdom/lib/jsdom/living/generated/TouchEvent'),
+  pointerdown: require('jsdom/lib/jsdom/living/generated/MouseEvent'),
+  pointerup: require('jsdom/lib/jsdom/living/generated/MouseEvent')
+};
+const trusted = (target, type, init = {}) => fireAnEvent(type, implForWrapper(target), trustedEvents[type], { bubbles: true, cancelable: true, ...init });
 const args = process.argv.slice(2);
 if (args.length && (args.length !== 2 || args[0] !== '--output' || !args[1])) {
   throw new Error('Uso: node tools/test_immersive_dom.cjs [--output carpeta]');
@@ -1737,6 +1748,64 @@ async function checkBurst(spec, width, limit, skip = false) {
       local.dom.window.close();
     }
   }
+  // A scroll that stops halfway through a pass finishes it (AGENTS.md §7c.5). The clock is the test's, so a slow machine changes nothing.
+  {
+    const clock = audioBoundary(), rest = create('/obra/marilyn-rocks/', false, undefined, clock); await rest.flush();
+    const body = rest.document.body, unit = rest.w.innerHeight;
+    const pass = rest.journey.entries.find(entry => entry.mode === 'V'), puzzle = rest.journey.entries.find(entry => entry.mode === 'P');
+    const leaving = Math.floor(pass.transitionStart * unit), arriving = Math.ceil(pass.end * unit);
+    const turnWheel = init => trusted(rest.find('[data-gallery]'), 'wheel', { deltaY: 100, ...init });
+    const pause = async ms => { clock.advance(ms); await rest.flush(); };
+    // Every case starts at rest on a work, with any earlier gesture long expired.
+    const stopAt = async (progress, gesture = turnWheel, entry = pass) => {
+      rest.scroll(entry.index); await rest.flush(); await pause(5000);
+      gesture(); rest.scroll(entry.index + progress); await rest.flush();
+      return rest.w.scrollY;
+    };
+
+    let stopped = await stopAt(.3); await pause(419);
+    assert.equal(rest.w.scrollY, stopped, 'A brief stop does not move the scroll');
+    await pause(1);
+    assert.equal(rest.w.scrollY, leaving, 'Before the middle, the pass returns to the work that was leaving');
+    await pause(2000);
+    assert.equal(rest.w.scrollY, leaving, 'A finished pass stays where it landed');
+    await stopAt(.7); await pause(420);
+    assert.equal(rest.w.scrollY, arriving, 'After the middle, the pass finishes on the arriving work');
+    for (const [type, target, init] of [['keydown', body, { key: 'PageDown' }], ['touchend', rest.find('[data-gallery]'), {}]]) {
+      await stopAt(.3, () => trusted(target, type, init)); await pause(420);
+      assert.equal(rest.w.scrollY, leaving, `A real ${type} also counts as a gesture`);
+    }
+    await stopAt(.3, () => { turnWheel(); clock.advance(3500); }); await pause(420);
+    assert.equal(rest.w.scrollY, leaving, 'A gesture counts for four seconds');
+
+    const untouched = async (message, ...stop) => { const y = await stopAt(...stop); await pause(2000); assert.equal(rest.w.scrollY, y, message); };
+    await untouched('A scroll without a gesture is left alone', .3, () => {});
+    await untouched('A simulated wheel is not a gesture', .3, () => rest.wheel(100));
+    await untouched('Browser zoom is not a gesture', .3, () => turnWheel({ ctrlKey: true }));
+    await untouched('An old gesture has expired', .3, () => { turnWheel(); clock.advance(3700); });
+    await untouched('A pass that has barely begun is left alone', .03);
+    await untouched('A pass about to finish is left alone', .97);
+    await untouched('The puzzle can be left half done', .3, turnWheel, puzzle);
+
+    stopped = await stopAt(.3, () => { turnWheel(); trusted(body, 'pointerdown'); }); await pause(420);
+    assert.equal(rest.w.scrollY, stopped, 'Nothing moves while the pointer is held');
+    await pause(5000);
+    trusted(body, 'pointerup'); await pause(420);
+    assert.equal(rest.w.scrollY, leaving, 'Releasing the pointer lets the pass finish');
+
+    stopped = await stopAt(.3); rest.find('dialog').showModal(); await pause(2000); rest.find('dialog').close();
+    assert.equal(rest.w.scrollY, stopped, 'An open dialog holds the scroll');
+    stopped = await stopAt(.3); body.classList.add('is-lens'); await pause(2000); body.classList.remove('is-lens');
+    assert.equal(rest.w.scrollY, stopped, 'The lens holds the scroll');
+    // Last on purpose: it leaves the gallery on its way to another work.
+    await untouched('The gallery\'s own navigation keeps its destination', .3, () => { turnWheel(); rest.click('[data-next]'); });
+    rest.dom.window.close();
+
+    const stillClock = audioBoundary(), still = create('/obra/marilyn-rocks/', true, undefined, stillClock); await still.flush();
+    trusted(still.find('[data-gallery]'), 'wheel', { deltaY: 100 }); still.scroll(pass.index + .3); await still.flush();
+    const stillY = still.w.scrollY; stillClock.advance(2000); await still.flush();
+    assert.equal(still.w.scrollY, stillY, 'Without motion effects the scroll is never moved'); still.dom.window.close();
+  }
   // El pase de cámara completo va al final: su peso hacía saltar el temporizador de asentamiento del scroll.
   full = create('/obra/marilyn-rocks/'); await full.flush();
   assert.equal(full.journey.entries.length, manifest.projects);
@@ -1856,7 +1925,7 @@ async function checkBurst(spec, width, limit, skip = false) {
   assert.equal(full.find('[data-art-title]').textContent, 'Custom Jaio');
   full.dom.window.close();
   assert.equal(manifest.projects, works.length); assert.deepEqual(errors, []);
-  console.log(`PASS: ${works.length} variable camera scores, fixed viewing pauses, full-viewport vertical and horizontal seams, deterministic reverse motion, three deep iris passes, zoom and puzzle chapters; all ${works.length} artwork flows, 3 gallery eye pairs, kinetic titles, native scroll, free inertia, direct links, 3-image loading bound, search/filters, details/photos, quiet mode, reduced motion, Vaivenes, editorial reveals, responsive Naroa-to-Rara Avis pupil/iris alignment, photographic wink, cinematic deep-iris camera with continuous forward velocity across the blend, eased outward turn, reversible reveal, image-load guard, seamless continuation through all ${works.length} works, 8 additional deep eye matches embedded catalogue navigation, opt-in reactive sound fragments, speed and direction response, bounded voices, silence at rest and safe audio lifecycle.`);
+  console.log(`PASS: ${works.length} variable camera scores, fixed viewing pauses, full-viewport vertical and horizontal seams, deterministic reverse motion, three deep iris passes, zoom and puzzle chapters; all ${works.length} artwork flows, 3 gallery eye pairs, kinetic titles, native scroll, free inertia, half-finished passes that settle, direct links, 3-image loading bound, search/filters, details/photos, quiet mode, reduced motion, Vaivenes, editorial reveals, responsive Naroa-to-Rara Avis pupil/iris alignment, photographic wink, cinematic deep-iris camera with continuous forward velocity across the blend, eased outward turn, reversible reveal, image-load guard, seamless continuation through all ${works.length} works, 8 additional deep eye matches embedded catalogue navigation, opt-in reactive sound fragments, speed and direction response, bounded voices, silence at rest and safe audio lifecycle.`);
 // Salida inmediata: las ventanas JSDOM que quedan abiertas tras un fallo mantienen vivo el proceso
 // y un test fallido dejaba ./deploy.sh colgado con el cerrojo de deploy cogido.
 })().catch(error => { console.error(error); process.exit(1); });
