@@ -2,6 +2,7 @@
 """Check generated routes, content, structured data and local assets offline."""
 import argparse
 import base64
+import hashlib
 import json
 import re
 import sys
@@ -13,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_immersive_site import without_comments  # noqa: E402
+from build_immersive_site import ENCODER, HASHED_NAME, media_key, without_comments  # noqa: E402
 
 # «sameAs» solo con perfiles propios de la artista; la prensa va en «subjectOf» (AGENTS.md §11).
 PROFILE_HOSTS = {"facebook.com", "instagram.com", "naroagutierrez.wordpress.com", "youtube.com"}
@@ -21,6 +22,24 @@ PROFILE_HOSTS = {"facebook.com", "instagram.com", "naroagutierrez.wordpress.com"
 
 def profiles_only(urls):
     return bool(urls) and all((urlsplit(u).hostname or "").removeprefix("www.") in PROFILE_HOSTS for u in urls)
+
+
+def altered(value):
+    """Las copias de un dato JSON con una sola cosa cambiada: un número, un texto o el nombre de una clave."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            rest = {k: v for k, v in value.items() if k != key}
+            yield {**rest, key + "-": item}
+            for changed in altered(item):
+                yield {**rest, key: changed}
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            for changed in altered(item):
+                yield [*value[:i], changed, *value[i + 1:]]
+    elif isinstance(value, str):
+        yield value + "-"
+    else:
+        yield 0 if value else 1
 
 
 class Page(HTMLParser):
@@ -298,6 +317,28 @@ def check(output):
                 assert versioned.search(file.name), ("immutable cache on a file without a version in its name", url)
                 immutable_files += 1
     assert immutable_files > len(expected), "the immutable cache rules no longer reach the hashed assets"
+    # Variantes de imagen (AGENTS.md, «El nombre de una variante lleva su fuente y sus ajustes»): cada archivo de /immersive/media/
+    # se llama según su fuente y la receta con que se codificó, así que dos compilaciones con ajustes distintos no
+    # pueden escribir el mismo nombre. Se recalcula cada nombre, se exige que la carpeta tenga esas variantes y ninguna
+    # otra, y se comprueba que cambiar un solo dato de una receta, la fuente o ENCODER cambia la huella.
+    assert "media" in manifest, "this output predates variant names that carry their settings: build it again"
+    plan = manifest["media"]
+    assert plan["encoder"] == ENCODER, ("the site was built with another ENCODER", plan["encoder"])
+    planned, source_digests = set(plan["copies"]), {}
+    for src, index in plan["variants"]:
+        source, recipe = REPO / "classic" / src.lstrip("/"), plan["recipes"][index]
+        if src not in source_digests:
+            source_digests[src] = hashlib.sha256(source.read_bytes()).hexdigest()
+        key = media_key(source_digests[src], recipe)
+        planned.update(f"{source.stem}-{key}-{suffix}" for suffix, spec in recipe.items() if plan["avif"] or spec["save"]["format"] != "AVIF")
+    # Solo cuentan los nombres con huella, los que se sirven como `immutable`: un .DS_Store no es una variante.
+    published = {f.name for f in (output / "immersive/media").iterdir() if HASHED_NAME.search(f.name)}
+    assert published == planned, ("the image variants are not the ones the build registered", sorted(published ^ planned)[:6])
+    for recipe in plan["recipes"]:
+        key = media_key("", recipe)
+        assert key not in (media_key("-", recipe), media_key("", recipe, ENCODER + 1)), "a variant name ignores its source or ENCODER"
+        for changed in altered(recipe):
+            assert media_key("", changed) != key, ("an encoder setting does not reach the variant name", recipe, changed)
     # Ráfaga de llegada (§7): las hojas que anuncia el catálogo compilado son, byte a byte, las de classic/images/rafaga/,
     # el recuento sale de la ficha y solo la portada lleva el script que deja el umbral a la espera.
     burst_file = REPO / "classic/data/rafaga.json"

@@ -162,17 +162,18 @@ elif [ "$SKIP_BUILD" = "0" ]; then
     fi
   fi
   # En Vercel, las variantes de imagen se guardan entre builds en node_modules/.cache, que Vercel
-  # conserva: llevan la huella de su fuente en el nombre, así que solo se optimiza lo nuevo
-  # (antes, unos 25 minutos por build). Las que ya están firmadas con C2PA no se vuelven a firmar.
+  # conserva: llevan en el nombre la huella de su fuente y de sus ajustes, así que solo se codifica
+  # lo nuevo (en frío, unos 25 minutos por build). Las que ya están firmadas con C2PA no se vuelven a firmar.
   MEDIA_CACHE="node_modules/.cache/naroa-media"
   if [ -n "${VERCEL:-}" ] && [ -d "$MEDIA_CACHE" ]; then
     mkdir -p .deploy/immersive/media
     cp -R "$MEDIA_CACHE"/. .deploy/immersive/media/
-    log "Caché de imágenes: $(ls "$MEDIA_CACHE" | wc -l | tr -d ' ') variantes reutilizadas"
+    log "Caché de imágenes: $(ls "$MEDIA_CACHE" | wc -l | tr -d ' ') variantes restauradas"
   fi
   $PYTHON_CMD tools/build_immersive_site.py || fail "Compilación del portfolio falló"
   if [ -n "${VERCEL:-}" ]; then
-    # Solo vuelve a la caché lo que la compilación cita: lo que dejó de usarse no la hace crecer.
+    # El generador ha retirado de la salida lo restaurado que ya no usa (otra foto, otros ajustes):
+    # ni se publica ni vuelve a la caché.
     rm -rf "$MEDIA_CACHE" && mkdir -p "$MEDIA_CACHE"
     $PYTHON_CMD tools/media_cache.py .deploy "$MEDIA_CACHE" || log "Caché de imágenes: no se pudo guardar (el próximo build optimizará todo)"
   fi

@@ -82,6 +82,54 @@ RESPONSIVE = {}  # view url -> (view_width, view_height)
 _VIEW_IMG_RE = re.compile(r'<img\b[^>]*>')
 _VIEW_SRC_RE = re.compile(r'(?<![\w-])src="(/immersive/media/[^"]+-view\.webp)"')
 
+# Variantes de imagen de /immersive/media/. Cada archivo se llama «{fuente}-{huella}-{sufijo}» y la huella sale
+# de la foto de origen y de su receta: todo lo que recibe el codificador (recorte, límite, ancho, formato,
+# calidad…) para cada archivo que la comparte. Cambiar un ajuste cambia el nombre: la variante anterior deja de
+# usarse, la caché entre builds no la conserva (AGENTS.md, «El nombre de una variante…») y el navegador, que
+# guarda estas rutas como `immutable`, pide la nueva. ENCODER cubre lo que no es un ajuste de la receta: súbelo
+# al cambiar `encode_variant` (el remuestreo, el orden de los pasos) o para volver a codificarlo todo.
+ENCODER = 1
+HASHED_NAME = re.compile(r"-[0-9a-f]{12}[-.]")
+
+
+def media_key(source_sha256, recipe, encoder=ENCODER):
+    """Huella de 12 cifras de una foto de origen (su sha256) y de la receta de las variantes que salen de ella."""
+    payload = json.dumps([encoder, source_sha256, recipe], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()[:12]
+
+
+def resized(limit, quality, width=None, fmt="WEBP"):
+    """Especificación de una variante reducida: cabe en `limit` × `limit` y, si se da, en `width` de ancho."""
+    spec = {"fit": limit, "save": {"format": fmt, "quality": quality, **({"speed": 6} if fmt == "AVIF" else {"method": 6})}}
+    if width:
+        spec["width"] = width
+    return spec
+
+
+def encode_variant(source, dest, spec):
+    """Escribe en `dest` la variante de `source` que describe `spec`.
+
+    No recibe ningún otro ajuste: lo que cambia el archivo está en `spec` y, por tanto, en su nombre.
+    """
+    with Image.open(source) as original:
+        im = ImageOps.exif_transpose(original).convert("RGB")
+    if "affine" in spec:
+        # La cara alineada sobre el lienzo común, transparente donde la foto no llega (AGENTS.md §15).
+        size, coef = tuple(spec["size"]), tuple(spec["affine"])
+        face = im.transform(size, Image.Transform.AFFINE, coef, resample=Image.Resampling.BICUBIC).convert("RGBA")
+        face.putalpha(Image.new("L", im.size, 255).transform(size, Image.Transform.AFFINE, coef, resample=Image.Resampling.NEAREST))
+        im = face
+    else:
+        if "crop" in spec:
+            im = im.crop(tuple(spec["crop"]))
+        if "size" in spec:
+            im = im.resize(tuple(spec["size"]), Image.Resampling.LANCZOS)
+        if "fit" in spec:
+            im.thumbnail((spec["fit"], spec["fit"]), Image.Resampling.LANCZOS)
+            if "width" in spec:
+                im.thumbnail((spec["width"], spec["fit"]), Image.Resampling.LANCZOS)
+    im.save(dest, **spec["save"])
+
 
 def variant_url(view_url, width, ext="webp"):
     return view_url[: -len("-view.webp")] + f"-w{width}.{ext}"
@@ -263,33 +311,49 @@ def build(output, minify=True):
     output.mkdir(parents=True, exist_ok=True)
     media = output / "immersive" / "media"
     media.mkdir(parents=True, exist_ok=True)
-    jobs = {}
+    media_plan = {}  # nombre → (foto de origen, especificación): lo que esta compilación usa de /immersive/media/
+    media_recipes = {}  # (fuente, huella) → receta, para el manifiesto
+    media_copies = set()  # hojas de la ráfaga: copias tal cual, con la huella de sus propios bytes
+    source_digests = {}
     originals = set()
 
-    def derivative(src, limit=1800, thumb=False, quality=None):
+    def variants(src, recipe):
+        """Registra las variantes de `src` que describe `recipe` ({sufijo: especificación}) y da sus rutas por sufijo."""
         source = SOURCE / src.lstrip("/")
         if not source.is_file():
             raise FileNotFoundError(f"Reviewed image missing: {src}")
-        digest = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
+        if src not in source_digests:
+            source_digests[src] = hashlib.sha256(source.read_bytes()).hexdigest()
+        key = media_key(source_digests[src], recipe)
+        media_recipes[src, key] = recipe
+        urls = {}
+        for suffix, spec in recipe.items():
+            if spec["save"]["format"] == "AVIF" and not AVIF:
+                continue  # sin códec no se escribe; la huella es la misma con él y sin él
+            name = f"{source.stem}-{key}-{suffix}"
+            planned = media_plan.setdefault(name, (source, spec))
+            if json.dumps(planned[1], sort_keys=True) != json.dumps(spec, sort_keys=True):
+                raise SystemExit(f"Dos variantes distintas con el mismo nombre: {name}")
+            urls[suffix] = "/immersive/media/" + name
+        return urls
+
+    def derivative(src, limit=1800, thumb=False, quality=None):
         variant = "thumb" if thumb else "view" if limit == VIEW_LIMIT else f"view-{limit}"
-        name = f"{source.stem}-{digest}-{variant}.webp"
-        dest = media / name
-        q = quality if quality is not None else (72 if thumb else 88)
-        jobs[dest] = (source, limit, q, "WEBP", None)
+        recipe = {f"{variant}.webp": resized(limit, quality if quality is not None else (72 if thumb else 88))}
+        if variant == "view":
+            # Las variantes por ancho comparten huella con su «-view»: app.js compone sus nombres a partir del de ella.
+            for w in RESPONSIVE_WIDTHS:
+                recipe[f"w{w}.webp"] = resized(VIEW_LIMIT, 82, w)
+                recipe[f"w{w}.avif"] = resized(VIEW_LIMIT, 62, w, "AVIF")
+        url = variants(src, recipe)[f"{variant}.webp"]
         originals.add(src)
-        url = "/immersive/media/" + name
         if variant == "view" and url not in RESPONSIVE:
-            with Image.open(source) as probe:
+            with Image.open(SOURCE / src.lstrip("/")) as probe:
                 sw, sh = probe.size
                 if probe.getexif().get(0x0112) in (5, 6, 7, 8):
                     sw, sh = sh, sw
             scale = min(1, VIEW_LIMIT / max(sw, sh))
             RESPONSIVE[url] = (max(1, round(sw * scale)), max(1, round(sh * scale)))
-            for w in RESPONSIVE_WIDTHS:
-                stem = f"{source.stem}-{digest}-w{w}"
-                jobs[media / f"{stem}.webp"] = (source, VIEW_LIMIT, 82, "WEBP", w)
-                if AVIF:
-                    jobs[media / f"{stem}.avif"] = (source, VIEW_LIMIT, 62, "AVIF", w)
         return url
 
     catalogue = read_data("catalogo")
@@ -366,10 +430,12 @@ def build(output, minify=True):
                 raise FileNotFoundError(f"classic/immersive/{name} cita una imagen que no existe: {cited}")
             originals.add(cited)
     series_slugs = {im.get("work_slug", im.get("slug")) for im in series["images"]}
+    # La miniatura mide 360 px, como la que se sirve: pedía 480, pero compartía nombre con la de 360 de Trayectoria,
+    # que se registraba después y ganaba. El índice (app.js) la sigue anunciando como «480w».
     for p in catalogue["projects"]:
         photographs = [{"src": derivative(im["src"]), "original": im["src"], "caption": im["caption"], "width": im["width"], "height": im["height"]} for im in p["images"]]
         cover_index = 2 if p["slug"] == "marilyn-rocks" else 0
-        projects.append({"slug": p["slug"], "title": p["title"], "category": p["category"], "label": LABELS[p["category"]], "story": p["story"], "technique": p["technique"], "support": p["support"], "dimensions": p["dimensions"], "materials": p.get("materials"), "interaction": p.get("interaction"), "year": p["year"], "series": "Vaivenes" if p["slug"] in series_slugs else p["series"], "credit": p["credit"], "source": p["source"], "video": p.get("video"), "kind": p["kind"], "cover": photographs[cover_index]["src"], "thumb": derivative(p["images"][0]["src"], 480, True), "tile": derivative(p["images"][0]["src"], 960, quality=78), "photos": photographs, "stage": "obra", **({"readings": readings[p["slug"]]} if p["slug"] in readings else {})})
+        projects.append({"slug": p["slug"], "title": p["title"], "category": p["category"], "label": LABELS[p["category"]], "story": p["story"], "technique": p["technique"], "support": p["support"], "dimensions": p["dimensions"], "materials": p.get("materials"), "interaction": p.get("interaction"), "year": p["year"], "series": "Vaivenes" if p["slug"] in series_slugs else p["series"], "credit": p["credit"], "source": p["source"], "video": p.get("video"), "kind": p["kind"], "cover": photographs[cover_index]["src"], "thumb": derivative(p["images"][0]["src"], 360, True), "tile": derivative(p["images"][0]["src"], 960, quality=78), "photos": photographs, "stage": "obra", **({"readings": readings[p["slug"]]} if p["slug"] in readings else {})})
     known = {p["slug"] for p in projects}
     for im in series["images"]:
         slug = im.get("work_slug", im.get("slug"))
@@ -378,7 +444,7 @@ def build(output, minify=True):
         known.add(slug)
         stage = im.get("stage", "obra")
         photos = im.get("images", [im])
-        projects.append({"slug": slug, "title": im["title"], "category": "collage", "label": "Vaivenes" + (" · Detalle" if stage == "detalle" else " · Dibujo" if stage == "dibujo" else ""), "story": im["caption"], "technique": im.get("technique", "Pintura y collage" if stage != "dibujo" else "Dibujo"), "support": im.get("support"), "dimensions": im.get("dimensions"), "materials": im.get("materials"), "year": None, "series": "Vaivenes", "credit": None, "source": im["source"], "kind": "obra", "cover": derivative(im["src"]), "thumb": derivative(im["src"], 480, True), "tile": derivative(im["src"], 960, quality=78), "photos": [{"src": derivative(photo["src"]), "original": photo["src"], "caption": photo["caption"], "width": photo["width"], "height": photo["height"]} for photo in photos], "stage": stage})
+        projects.append({"slug": slug, "title": im["title"], "category": "collage", "label": "Vaivenes" + (" · Detalle" if stage == "detalle" else " · Dibujo" if stage == "dibujo" else ""), "story": im["caption"], "technique": im.get("technique", "Pintura y collage" if stage != "dibujo" else "Dibujo"), "support": im.get("support"), "dimensions": im.get("dimensions"), "materials": im.get("materials"), "year": None, "series": "Vaivenes", "credit": None, "source": im["source"], "kind": "obra", "cover": derivative(im["src"]), "thumb": derivative(im["src"], 360, True), "tile": derivative(im["src"], 960, quality=78), "photos": [{"src": derivative(photo["src"]), "original": photo["src"], "caption": photo["caption"], "width": photo["width"], "height": photo["height"]} for photo in photos], "stage": stage})
     # Order follows the canonical journey camera score.
     journey = read_data("journey")
     scene_index = {scene["slug"]: i for i, scene in enumerate(journey["scenes"])}
@@ -390,7 +456,6 @@ def build(output, minify=True):
     gaze_file = SOURCE / "data" / "miradas.json"
     gaze_data = json.loads(gaze_file.read_text()).get("obras", {}) if gaze_file.is_file() else {}
     tiles = face_tiles()
-    cuts = {}
     measured = {}
     for p in projects:
         cover = next((ph for ph in p["photos"] if ph["src"] == p["cover"]), p["photos"][0])
@@ -402,48 +467,41 @@ def build(output, minify=True):
         entry = gaze_data.get(p["slug"])
         if entry and entry.get("foto") != cover["original"]:
             entry = None
-        measured[p["slug"]] = (source, w, h, entry)
-    mouths = sorted(abs(face_mouth(entry, w, h)) for source, w, h, entry in measured.values() if entry and entry.get("rostro") == "cara" and entry.get("boca"))
+        measured[p["slug"]] = (cover["original"], w, h, entry)
+    mouths = sorted(abs(face_mouth(entry, w, h)) for src, w, h, entry in measured.values() if entry and entry.get("rostro") == "cara" and entry.get("boca"))
     mouth = mouths[len(mouths) // 2] if mouths else 1.09
+    # Recortes del índice (§15): la mirada (16:10 centrado en los ojos) y la cara alineada sobre el lienzo común.
+    # Son miniaturas: no llevan credencial (§12).
     for p in projects:
-        source, w, h, entry = measured[p["slug"]]
-        digest = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
+        src, w, h, entry = measured[p["slug"]]
         box, ey = gaze_box(entry["ojos"] if entry else [[0.39, 0.42], [0.61, 0.42]], w, h)
-        tag = hashlib.sha1(json.dumps([box, GAZE_SIZE]).encode()).hexdigest()[:6]
-        name = f"{source.stem}-{digest}-{tag}-mirada-thumb.webp"
-        cuts[media / name] = (source, "mirada", box)
-        p["gaze"] = {"src": "/immersive/media/" + name, "box": (box[0] / w, box[1] / h, box[2] / w, box[3] / h), "ey": ey, "w": w, "h": h}
+        left, top, cw, ch = box
+        gaze_spec = {"crop": [round(left), round(top), round(left + cw), round(top + ch)], "size": list(GAZE_SIZE), "save": {"format": "WEBP", "quality": 80, "method": 6}}
+        p["gaze"] = {"src": variants(src, {"mirada-thumb.webp": gaze_spec})["mirada-thumb.webp"], "box": (box[0] / w, box[1] / h, box[2] / w, box[3] / h), "ey": ey, "w": w, "h": h}
         p["face"] = None
         if entry and entry.get("rostro"):
             coef = face_coef(entry, w, h, mouth)
             fit = face_fit(entry["rostro"], coef, w, h, tiles)
             if fit:
-                tag = hashlib.sha1(json.dumps([coef, FACE_SIZE]).encode()).hexdigest()[:6]
-                name = f"{source.stem}-{digest}-{tag}-rostro-thumb.webp"
-                cuts[media / name] = (source, "rostro", coef)
-                p["face"] = {"src": "/immersive/media/" + name, "coef": coef, "fit": fit}
+                face_spec = {"affine": list(coef), "size": list(FACE_SIZE), "save": {"format": "WEBP", "quality": 82, "method": 6}}
+                p["face"] = {"src": variants(src, {"rostro-thumb.webp": face_spec})["rostro-thumb.webp"], "coef": coef, "fit": fit}
     unmeasured = [slug for slug, item in measured.items() if not item[3]]
     if unmeasured:
         print(f"Índice: {len(unmeasured)} obra(s) sin mirada medida sobre su portada (banda centrada): {', '.join(unmeasured)}")
     portrait = derivative("/images/sobre-mi/naroa-monoculo.jpg", 3468, quality=82)
     # Cada máscara del guiño necesita solo una zona del retrato. La huella incluye el encuadre.
     ai_wink_original = "/images/sobre-mi/naroa-monoculo-guino.png"
-    wink_source = SOURCE / ai_wink_original.lstrip("/")
-    wink_hash = hashlib.sha256(wink_source.read_bytes())
 
     def wink_crop(box):
-        digest = wink_hash.copy()
-        digest.update(repr(box).encode())
-        name = f"naroa-monoculo-guino-{digest.hexdigest()[:12]}-ojo.webp"
-        if not (media / name).exists():
-            with Image.open(wink_source) as original:
-                assert original.size == (2201, 3468), "El recorte del guiño está medido sobre el retrato de 2201 × 3468"
-                original.convert("RGB").crop(box).save(media / name, "WEBP", quality=92, method=6)
-        return "/immersive/media/" + name
+        assert image_info(ai_wink_original)[:2] == (2201, 3468), "El recorte del guiño está medido sobre el retrato de 2201 × 3468"
+        return variants(ai_wink_original, {"ojo.webp": {"crop": list(box), "save": {"format": "WEBP", "quality": 92, "method": 6}}})["ojo.webp"]
 
     # Centro WINK (60,5 %, 39,1 %) y radios del umbral (12,25 %, 3,5 %) en app.js.
     threshold_wink = wink_crop((1062, 1235, 1602, 1478))
     cantinflowers = derivative("/images/trayectoria/cantinflowers.jpg")
+    # Las dos capas del diálogo «El Rasgado Kintsugi»: sus rutas salen de derivative(), no se escriben a mano.
+    kintsugi_color = derivative("/images/catalogo/cantinflowers-rostro-4k.webp")
+    kintsugi_graphite = derivative("/images/catalogo/mario-moreno-hq-01.webp")
     assert [scene["slug"] for scene in journey["scenes"]] == [p["slug"] for p in projects], "Camera score must cover the ordered catalogue exactly"
     assert all(scene["mode"] in journey["durations"] for scene in journey["scenes"])
     content = {"journey": journey, "projects": projects, "reviewed": catalogue["reviewed"], "labels": LABELS, "avif": AVIF}
@@ -458,11 +516,13 @@ def build(output, minify=True):
             sheet_name = f'{Path(sheet["src"]).stem}-{hashlib.sha256(sheet_bytes).hexdigest()[:12]}.webp'
             if not (media / sheet_name).exists():
                 (media / sheet_name).write_bytes(sheet_bytes)
+            media_copies.add(sheet_name)
             burst_sheets.append({"src": "/immersive/media/" + sheet_name, "count": sheet["count"]})
         content["burst"] = {"tile": burst["tile"], "cols": burst["cols"], "count": sum(s["count"] for s in burst_sheets), "sheets": burst_sheets}
     amy = next(p for p in projects if p["slug"] == "amy-rocks")
     icon_viewbox = "131 56 223 223"
-    icon_hash = hashlib.sha256((SOURCE / amy["photos"][0]["original"].lstrip("/")).read_bytes() + icon_viewbox.encode()).hexdigest()[:12]
+    # El icono lleva dentro la miniatura: su huella sale de la de ella (fuente y ajustes) y del encuadre.
+    icon_hash = hashlib.sha256((amy["thumb"] + icon_viewbox).encode()).hexdigest()[:12]
     favicon_path = f"/immersive/favicon-amy-{icon_hash}.svg"
     def width_srcset(src, full_url, quality=86):
         """srcset with true width descriptors for a full-bleed photo (object-fit: cover)."""
@@ -964,7 +1024,7 @@ def build(output, minify=True):
         return f'''<dialog id="menu-dialog" class="menu-dialog" aria-labelledby="menu-heading"><div class="dialog-top menu-top"><a class="signature" href="/" aria-label="Naroa Gutiérrez Gil, inicio"><span>Naroa</span> <small>GUTIÉRREZ GIL</small></a><span id="menu-heading">Otra manera de mirar</span><button type="button" data-close-dialog autofocus>Cerrar <span aria-hidden="true">×</span></button></div><div class="menu-layout"><figure class="menu-preview"><div class="menu-preview-picture" data-menu-picture data-preview-href="/obra/" title="Ir a la sección u obra en vista previa"><img data-menu-image alt="Amy Rocks" aria-hidden="true" width="480" height="360"><img data-menu-image alt="Amy Rocks" aria-hidden="true" width="480" height="360"><img class="menu-preview-wink" data-menu-wink data-dialog-src="{menu_portrait_wink}" alt="Guiño de Naroa Gutiérrez Gil" aria-hidden="true" width="480" height="360"><div class="menu-preview-loupe" data-menu-loupe aria-hidden="true"></div><div class="menu-preview-reel" data-menu-reel hidden aria-hidden="true"></div></div><figcaption class="menu-preview-caption"><div class="menu-caption-main"><span data-menu-preview-label>Obras</span><span class="menu-caption-quote" data-menu-quote>Otra manera de mirar.</span><span data-menu-preview-title>Amy Rocks</span></div><div class="menu-caption-sub"><span class="menu-preview-meta" data-menu-preview-meta>Pizarra, collage y objetos · {len(projects)} obras</span><div class="menu-caption-actions"><a class="menu-open-work-pill" href="/obra/" data-menu-open-work title="Entrar en esta vista"><span>Entrar</span><span aria-hidden="true">↗</span></a><button type="button" class="menu-index-pill" data-menu-open-index title="Abrir catálogo completo (atajo: / o I)"><span>Índice</span><span aria-hidden="true">⌕</span><kbd aria-hidden="true">/</kbd></button></div></div><p class="menu-ai-note" hidden>El guiño de este retrato está hecho con IA a partir de una fotografía de 2015.</p></figcaption></figure><nav class="menu-pages" aria-label="Todas las páginas">{links()}</nav></div><div id="menu-sound-drawer" class="menu-sound-drawer" data-menu-sound-drawer hidden aria-label="Paisaje sonoro y créditos"><div class="menu-sound-drawer-inner"><strong class="menu-sound-theme" data-menu-melody-today>Banda sonora del mes</strong><p>Una pieza original para cada mes, electrónica y sintetizada en tu navegador: sin grabaciones ni muestras.</p>{score_volume}<div class="menu-sound-links"><a href="/immersive/audio/creditos.txt" target="_blank" rel="noopener noreferrer">Ficha técnica ↗</a><button type="button" data-close-sound-drawer>Cerrar</button></div></div></div><div class="menu-foot"><span>Desde Bilbao, con otra mirada. <em class="menu-kbd-hint" aria-hidden="true">· Teclas [1–6] Secciones · [/] Índice</em></span><a href="mailto:naroa@naroagutierrezgil.com">naroa@naroagutierrezgil.com ↗</a><a href="https://www.facebook.com/naroa.artista.plastica" target="_blank" rel="noopener noreferrer">Facebook ↗</a><a href="https://instagram.com/naroa_art/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="/immersive/audio/creditos.txt" data-menu-sound-credits aria-controls="menu-sound-drawer" aria-expanded="false">Volumen y créditos ↗</a></div></dialog>
 <dialog id="index-dialog" class="ix" aria-labelledby="index-heading" data-ix-view="rostro" data-ix-tiles="{index_tiles}" data-ix-box="{index_box}" data-ix-dpx="{FACE_DPX}"><div class="ix-fondo" aria-hidden="true"><div class="ix-capa" data-depth="34" data-scroll="0.22"><img class="ix-retrato" data-dialog-src="{INDEX_BACKDROP}" alt="Retrato de Naroa Gutiérrez Gil con chistera, hecho con las miradas de sus obras" decoding="async"></div></div><div class="ix-top"><h2 id="index-heading" tabindex="-1" autofocus>La obra</h2><p class="ix-links"><a href="/series/vaivenes/">Serie Vaivenes ↗</a><button type="button" class="ix-close" data-close-dialog>Cerrar ×</button></p></div><p class="ix-say"><span data-i18n-unit="1">{len(projects)} obras</span>: <button type="button" data-ix-view="rostro" aria-pressed="true">en un rostro</button>, <button type="button" data-ix-view="mirada" aria-pressed="false">por la mirada</button>, <button type="button" data-ix-view="vistazo" aria-pressed="false">de un vistazo</button> <span data-i18n-unit="1">o</span> <button type="button" data-ix-view="azar" aria-pressed="false">al azar</button>.</p><p class="ix-deal" data-ix-deal-line>Toca un trozo para cambiarlo, o <span role="button" tabindex="0" data-ix-deal>baraja</span> todos.</p><div class="ix-wall" data-ix-wall><div class="ix-stage" data-ix-stage></div><div class="ix-list" data-ix-list hidden>{index}</div></div><p class="ix-plate" data-ix-plate hidden><b data-ix-plate-title></b><span data-ix-plate-meta></span><a href="/obra/" data-ix-plate-open hidden>ver la obra ↗</a></p><div class="ix-obra" data-ix-obra hidden><div class="ix-veil"></div></div></dialog>
 <dialog id="story-remix-dialog" class="story-remix-dialog" aria-labelledby="story-remix-heading"><div class="dialog-top"><span id="story-remix-heading">Modo Story · Detail Obsession</span><button type="button" data-close-dialog autofocus>Cerrar ×</button></div><div class="story-remix-content"><div class="story-remix-preview-frame"><img data-story-remix-img alt="Story Detail Obsession de Naroa Gutiérrez Gil" width="360" height="640"><div class="story-remix-spinner" data-story-remix-spinner hidden><span>Buscando el detalle…</span></div></div><div class="story-remix-side"><p class="story-remix-eyebrow">Para tus Stories · 9:16</p><p class="story-remix-title" data-remix-title></p><p class="story-remix-meta" data-remix-meta></p><div class="story-remix-actions"><button type="button" class="remix-act remix-act--lead" data-remix-share><span>Compartir en Instagram</span><span aria-hidden="true">↗</span></button><a class="remix-act" data-remix-download href="#" download="naroa-detail-obsession.jpg"><span>Guardar la imagen</span><span aria-hidden="true">↓</span></a><button type="button" class="remix-act" data-remix-link data-say="Enlace copiado. Pégalo en el sticker de enlace de tu Story."><span>Copiar el enlace para tu Story</span><span aria-hidden="true">∞</span></button><button type="button" class="remix-act" data-remix-video-loop><span data-remix-label>Grabar un loop de 6 s con música</span><span aria-hidden="true">●</span></button><button type="button" class="remix-act" data-remix-detail><span>Otro detalle de esta obra</span><span aria-hidden="true">⊕</span></button><button type="button" class="remix-act" data-remix-shuffle><span>Probar con otra obra</span><span aria-hidden="true">↻</span></button><button type="button" class="remix-act" data-remix-visit hidden><span>El retrato de tu visita</span><span aria-hidden="true">◐</span></button></div><p class="story-remix-status" data-remix-status role="status"></p></div></div></dialog>
-<dialog id="kintsugi-dialog" class="kintsugi-dialog" aria-labelledby="kintsugi-heading"><div class="dialog-top"><span id="kintsugi-heading" class="kintsugi-dialog-title">El Rasgado Kintsugi · 2013 ➔ 2021</span><button type="button" data-close-dialog autofocus>Cerrar ×</button></div><div class="kintsugi-dialog-body"><div class="kintsugi-stage" data-kintsugi-stage style="--split:50%"><div class="kintsugi-layer kintsugi-layer--color"><img data-src="/immersive/media/cantinflowers-rostro-4k-f585c8dca309-view.webp" decoding="async" alt="Cantinflowers (Color, 2021) — Acrílico rascado y collage" width="1350" height="1800"><div class="kintsugi-badge kintsugi-badge--color">2021 · Pandemia (Color)</div></div><div class="kintsugi-layer kintsugi-layer--bn"><img data-src="/immersive/media/mario-moreno-hq-01-b0d9bf3e15f7-view.webp" decoding="async" alt="Mario Moreno (Grafito, 2013) — Retrato en B/N" width="1375" height="1800"><div class="kintsugi-badge kintsugi-badge--bn">2013 · Grafito (B/N)</div></div><div class="kintsugi-seam" data-kintsugi-seam><div class="kintsugi-seam-glow"></div><div class="kintsugi-seam-line"></div><button type="button" class="kintsugi-handle" data-kintsugi-handle role="slider" aria-label="Deslizar rasgado Kintsugi" aria-valuenow="50" aria-valuemin="5" aria-valuemax="95"><span class="kintsugi-handle-gold">✦</span><span class="kintsugi-handle-icon">↔</span><span class="kintsugi-handle-text">Rasgar</span></button></div></div><aside class="kintsugi-quote-card"><p>«Comienzo a rascar sobre una base que no me permitía difuminar y ¡premio!, encuentro una textura inédita: puro kintsugi, el problema hecho trampolín».</p><cite>Naroa Gutiérrez Gil · De Mario Moreno (2013) a Cantinflowers (2021)</cite></aside></div></dialog>'''
+<dialog id="kintsugi-dialog" class="kintsugi-dialog" aria-labelledby="kintsugi-heading"><div class="dialog-top"><span id="kintsugi-heading" class="kintsugi-dialog-title">El Rasgado Kintsugi · 2013 ➔ 2021</span><button type="button" data-close-dialog autofocus>Cerrar ×</button></div><div class="kintsugi-dialog-body"><div class="kintsugi-stage" data-kintsugi-stage style="--split:50%"><div class="kintsugi-layer kintsugi-layer--color"><img data-src="{kintsugi_color}" decoding="async" alt="Cantinflowers (Color, 2021) — Acrílico rascado y collage" width="1350" height="1800"><div class="kintsugi-badge kintsugi-badge--color">2021 · Pandemia (Color)</div></div><div class="kintsugi-layer kintsugi-layer--bn"><img data-src="{kintsugi_graphite}" decoding="async" alt="Mario Moreno (Grafito, 2013) — Retrato en B/N" width="1375" height="1800"><div class="kintsugi-badge kintsugi-badge--bn">2013 · Grafito (B/N)</div></div><div class="kintsugi-seam" data-kintsugi-seam><div class="kintsugi-seam-glow"></div><div class="kintsugi-seam-line"></div><button type="button" class="kintsugi-handle" data-kintsugi-handle role="slider" aria-label="Deslizar rasgado Kintsugi" aria-valuenow="50" aria-valuemin="5" aria-valuemax="95"><span class="kintsugi-handle-gold">✦</span><span class="kintsugi-handle-icon">↔</span><span class="kintsugi-handle-text">Rasgar</span></button></div></div><aside class="kintsugi-quote-card"><p>«Comienzo a rascar sobre una base que no me permitía difuminar y ¡premio!, encuentro una textura inédita: puro kintsugi, el problema hecho trampolín».</p><cite>Naroa Gutiérrez Gil · De Mario Moreno (2013) a Cantinflowers (2021)</cite></aside></div></dialog>'''
 
     def footer():
         return f'''<footer class="site-footer"><a class="signature" href="/">Naroa</a>{social_share_dock(words=True)}<a href="mailto:naroa@naroagutierrezgil.com">naroa@naroagutierrezgil.com ↗</a><a href="https://www.facebook.com/naroa.artista.plastica" target="_blank" rel="noopener noreferrer">Facebook ↗</a><a href="https://instagram.com/naroa_art/" target="_blank" rel="noopener noreferrer">Instagram ↗</a><a href="/contacto/">¿Hablamos? ↗</a><span>Bilbao · © 2026</span></footer>'''
@@ -2772,37 +2832,21 @@ def build(output, minify=True):
     for src, dest in aliases.items():
         write(output / src.lstrip("/") / "index.html", f'<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url={dest}"><link rel="canonical" href="{ORIGIN}{dest}"><title>Naroa Gutiérrez Gil</title></head><body><a href="{dest}">Continuar →</a></body></html>')
 
-    def optimize(job):
-        dest, (src, limit, quality, fmt, width) = job
-        if dest.exists():
-            return
-        with Image.open(src) as original:
-            im = ImageOps.exif_transpose(original).convert("RGB")
-            im.thumbnail((limit, limit), Image.Resampling.LANCZOS)
-            if width:
-                im.thumbnail((width, limit), Image.Resampling.LANCZOS)
-            if fmt == "AVIF":
-                im.save(dest, "AVIF", quality=quality, speed=6)
-            else:
-                im.save(dest, "WEBP", quality=quality, method=6)
-    def cut(job):
-        # Recortes del índice (§15): la mirada (16:10 centrado en los ojos) y la cara alineada sobre el lienzo común,
-        # transparente donde la foto no llega. Son miniaturas: no llevan credencial (§12).
-        dest, (src, kind, spec) = job
-        if dest.exists():
-            return
-        with Image.open(src) as original:
-            im = ImageOps.exif_transpose(original).convert("RGB")
-        if kind == "mirada":
-            left, top, cw, ch = spec
-            im.crop((round(left), round(top), round(left + cw), round(top + ch))).resize(GAZE_SIZE, Image.Resampling.LANCZOS).save(dest, "WEBP", quality=80, method=6)
-        else:
-            face = im.transform(FACE_SIZE, Image.Transform.AFFINE, spec, resample=Image.Resampling.BICUBIC).convert("RGBA")
-            face.putalpha(Image.new("L", im.size, 255).transform(FACE_SIZE, Image.Transform.AFFINE, spec, resample=Image.Resampling.NEAREST))
-            face.save(dest, "WEBP", quality=82, method=6)
+    def encode(job):
+        # Un archivo que ya está con este nombre es esta misma variante: el nombre lleva su fuente y sus ajustes.
+        name, (source, spec) = job
+        if (media / name).exists():
+            return 0
+        encode_variant(source, media / name, spec)
+        return 1
     with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(optimize, jobs.items()))
-        list(pool.map(cut, cuts.items()))
+        fresh = sum(pool.map(encode, media_plan.items()))
+    # Lo que queda de otra compilación (otra foto, otros ajustes, la caché restaurada en Vercel) no se publica:
+    # la carpeta acaba con lo que esta compilación usa y nada más.
+    leftovers = [item for item in media.iterdir() if item.is_file() and item.name not in media_plan and item.name not in media_copies and HASHED_NAME.search(item.name)]
+    for item in leftovers:
+        item.unlink(missing_ok=True)
+    print(f"Imágenes: {fresh} variantes codificadas ahora, {len(media_plan) - fresh} reutilizadas" + (f"; {len(leftovers)} de otra compilación, retiradas" if leftovers else ""))
     for src in originals:
         dest = output / src.lstrip("/")
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -2814,7 +2858,7 @@ def build(output, minify=True):
     # Firma, en su sitio, cada foto de obra publicada salvo las miniaturas (§12).
     c2pa_files = 0
     if photo_signer:
-        signable = [(dest, source, "/" + source.relative_to(SOURCE).as_posix(), True) for dest, (source, *_) in jobs.items() if not dest.name.endswith("-thumb.webp")]
+        signable = [(media / name, source, "/" + source.relative_to(SOURCE).as_posix(), True) for name, (source, _) in media_plan.items() if not name.endswith("-thumb.webp")]
         signable += [(output / src.lstrip("/"), SOURCE / src.lstrip("/"), src, False) for src in sorted(originals)]
         signable = [item for item in signable if item[2] in artwork_by_src]
         for dest, source, src, derived in signable:
@@ -3165,8 +3209,14 @@ def build(output, minify=True):
     headers_content = hosting_rules.pages_headers(hosting_rules.hosting_rules(REPO / "vercel.json"), hosting_rules.public_urls(output))
     write(output / "_headers", headers_content)
     write(output / "_redirects", ''.join(f'{src.rstrip("/")} {dest} 301\n' for src, dest in aliases.items()) + '/landing-bilbao /retratos-por-encargo-bilbao/ 301\n')
-    write(output / "immersive" / "build-manifest.json", json.dumps({"reviewed": catalogue["reviewed"], "projects": len(projects), "canonical_routes": [p[0] for p in pages], "media_files": len(jobs), "originals": len(originals), "c2pa": c2pa_files, "assets": assets}, ensure_ascii=False, indent=2) + '\n')
-    print(f'Built {len(projects)} artworks, {len(pages)} canonical routes, {len(jobs)} optimized images → {output}')
+    # De qué fuente y con qué receta sale cada variante: check_immersive_site.py recalcula con ello los nombres.
+    recipes = {}  # por su texto JSON, que es lo que entra en la huella: 82 y 82.0 son recetas distintas
+    for recipe in media_recipes.values():
+        recipes.setdefault(json.dumps(recipe, sort_keys=True), recipe)
+    recipe_index = {text: i for i, text in enumerate(recipes)}
+    media_manifest = {"encoder": ENCODER, "avif": AVIF, "recipes": list(recipes.values()), "variants": [[src, recipe_index[json.dumps(recipe, sort_keys=True)]] for (src, _), recipe in media_recipes.items()], "copies": sorted(media_copies)}
+    write(output / "immersive" / "build-manifest.json", json.dumps({"reviewed": catalogue["reviewed"], "projects": len(projects), "canonical_routes": [p[0] for p in pages], "media_files": len(media_plan), "originals": len(originals), "c2pa": c2pa_files, "assets": assets, "media": media_manifest}, ensure_ascii=False, indent=2) + '\n')
+    print(f'Built {len(projects)} artworks, {len(pages)} canonical routes, {len(media_plan)} optimized images → {output}')
     # Versiones por idioma (/en/…): se traducen a partir de las páginas recién escritas.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from build_i18n import localize
