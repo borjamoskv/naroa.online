@@ -36,7 +36,7 @@
     },
     {
       "slug": "entre-tantas-flores-de-dia",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 35
     },
@@ -49,7 +49,7 @@
     },
     {
       "slug": "rockagipsy",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -61,7 +61,7 @@
     },
     {
       "slug": "james-rocks",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -92,13 +92,13 @@
     },
     {
       "slug": "beatriz-de-pandora",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
     {
       "slug": "el-gato-que-es-kutxa",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -110,13 +110,13 @@
     },
     {
       "slug": "red-red-wine",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
     {
       "slug": "i-remember-when-your-head-caught-flame",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -195,14 +195,12 @@
     {
       "slug": "pajarraca-azul",
       "mode": "H",
-      "direction": 1,
       "hold": 25,
       "explore": 0
     },
     {
       "slug": "flying-dragon",
-      "mode": "H",
-      "direction": -1,
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -227,13 +225,13 @@
     },
     {
       "slug": "euskolander-no-hay-mas-que-uno",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
     {
       "slug": "idoia-arkatz-bihotz",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -275,7 +273,7 @@
     },
     {
       "slug": "enlatadas",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -287,13 +285,13 @@
     },
     {
       "slug": "eneko-el-marino",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
     {
       "slug": "aupas",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -305,7 +303,7 @@
     },
     {
       "slug": "holy-wood-retplatos-amores",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -317,7 +315,7 @@
     },
     {
       "slug": "olinga-a-la-naranja",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -329,7 +327,7 @@
     },
     {
       "slug": "jose-manuel-ezquerra",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -347,31 +345,27 @@
     },
     {
       "slug": "lily-munster",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
-      "explore": 0,
-      "direction": 1
+      "explore": 0
     },
     {
       "slug": "herman-munster",
       "mode": "H",
       "hold": 25,
-      "explore": 0,
-      "direction": 1
+      "explore": 0
     },
     {
       "slug": "eddie-munster",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
-      "explore": 0,
-      "direction": 1
+      "explore": 0
     },
     {
       "slug": "abuelo-munster",
       "mode": "H",
       "hold": 25,
-      "explore": 0,
-      "direction": 1
+      "explore": 0
     },
     {
       "slug": "denbora-nora-zoaz",
@@ -381,13 +375,13 @@
     },
     {
       "slug": "la-pensadora",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
     {
       "slug": "baroque-farrokh",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -411,7 +405,7 @@
     },
     {
       "slug": "the-golden-couple",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
@@ -423,7 +417,7 @@
     },
     {
       "slug": "izei",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -435,13 +429,13 @@
     },
     {
       "slug": "the-love-boat",
-      "mode": "V",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },
     {
       "slug": "roisin",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 35
     },
@@ -459,7 +453,7 @@
     },
     {
       "slug": "cantinflowers",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -477,7 +471,7 @@
     },
     {
       "slug": "la-famiglia",
-      "mode": "H",
+      "mode": "V",
       "hold": 25,
       "explore": 0
     },
@@ -489,19 +483,19 @@
     },
     {
       "slug": "luis-and-sis",
-      "mode": "V",
-      "hold": 25,
-      "explore": 0
-    },
-    {
-      "slug": "de-color",
       "mode": "H",
       "hold": 25,
       "explore": 0
     },
     {
-      "slug": "el-reencuentro",
+      "slug": "de-color",
       "mode": "V",
+      "hold": 25,
+      "explore": 0
+    },
+    {
+      "slug": "el-reencuentro",
+      "mode": "H",
       "hold": 25,
       "explore": 0
     },

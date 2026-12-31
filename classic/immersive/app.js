@@ -1710,6 +1710,7 @@
     }
     const facesFor = width => width >= 900 ? 3 : width >= 560 ? 2 : 1;
     function render(fresh) {
+      scheduleDrift();
       const width = wall.clientWidth || 340, phone = width < 560;
       dialog.dataset.ixView = view;
       viewButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ixView === view)));
@@ -1813,6 +1814,7 @@
     function resetObra() {
       if (obra.parentNode !== dialog) dialog.appendChild(obra);
       obra.hidden = true; opened = null; leaving = false;
+      scheduleDrift();
       [big, veil, obra].forEach(el => el.getAnimations && el.getAnimations().forEach(a => a.cancel()));
       $$('.is-out', wall).forEach(el => el.classList.remove('is-out'));
     }
@@ -1896,25 +1898,38 @@
     viewButtons.forEach(b => b.addEventListener('click', () => setView(b.dataset.ixView)));
     dialog.addEventListener('cancel', e => { if (opened != null) { e.preventDefault(); resetObra(); } });
     dialog.addEventListener('close', () => { if (!leaving) resetObra(); pick(null); label(null); });
-    dialog.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { gx = e.clientX / innerWidth - .5; gy = e.clientY / innerHeight - .5; } }, { passive: true });
+    dialog.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { gx = e.clientX / innerWidth - .5; gy = e.clientY / innerHeight - .5; scheduleDrift(); } }, { passive: true });
+    dialog.addEventListener('scroll', scheduleDrift, { passive: true });
     let resizeTimer = 0;
     addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (dialog.open && opened == null) render(false); }, 140); });
     // Profundidad: los recortes del fondo se mueven menos cuanto más lejos están; los rostros, un poco en sentido contrario.
-    let mx = 0, my = 0, gx = 0, gy = 0;
-    function drift() {
-      mx += (gx - mx) * .07; my += (gy - my) * .07;
+    let mx = 0, my = 0, gx = 0, gy = 0, driftLast = 0;
+    function scheduleDrift() {
+      if (!loop && dialog.open && !still()) loop = requestAnimationFrame(drift);
+    }
+    function drift(now = performance.now()) {
+      loop = 0;
+      if (!dialog.open || still()) { driftLast = 0; return; }
+      const dt = frameDt(driftLast, now);
+      mx = follow(mx, gx, .07, dt);
+      my = follow(my, gy, .07, dt);
+      if (Math.max(Math.abs(gx - mx), Math.abs(gy - my)) < .0001) {
+        mx = gx; my = gy; driftLast = 0;
+      } else {
+        driftLast = now;
+        scheduleDrift();
+      }
       const y = dialog.scrollTop;
       capas.forEach(c => { c.style.transform = `translate3d(${(-mx * c.dataset.depth).toFixed(2)}px, ${(-my * c.dataset.depth - y * c.dataset.scroll).toFixed(2)}px, 0)`; });
       if (view === 'rostro' && opened == null) {
         $$('.ix-face', stage).forEach((f, n) => { f.style.transform = `translate3d(${(mx * (10 + n * 7)).toFixed(2)}px, ${(my * (8 + n * 5)).toFixed(2)}px, 0)`; });
         $$('.ix-p', stage).forEach(piece => { piece.style.translate = `${(mx * piece.dataset.depth).toFixed(2)}px ${(my * piece.dataset.depth).toFixed(2)}px`; });   // los ojos, lo más cerca
       }
-      loop = dialog.open && !still() ? requestAnimationFrame(drift) : 0;
     }
     return {
       show() {                           // lo llama openDialog: el índice se monta la primera vez que se abre
         if (!ready) { ready = true; render(!still()); }
-        if (!loop && !still()) loop = requestAnimationFrame(drift);
+        scheduleDrift();
       },
       setView, deal, swap: swapPiece, open,
       state: () => ({ view, picked, opened, works: works.length, faces: faces.map(face => face.map(([k, i]) => [k, works[i].slug])), candidates: cands.map(c => c.length) })
@@ -4808,14 +4823,15 @@
         kissStage.dataset.kissVolley = String(kissVolleyCount);
         const stageW = geometry.width || window.innerWidth || 1280;
         const stageH = geometry.height || window.innerHeight || 800;
-        const dirH = entry.direction || 1;
+        const dirH = mode === 'H' ? entry.direction : 0;
+        const shiftY = mode === 'V' ? stageH : 0;
         // Outgoing La Pensadora lips start around (80.71%, 33.07%) of her canvas; incoming Freddie cheek/face is around (48.5%, 49.5%)
         const outSceneShiftX = -progress * stageW * dirH;
         const inSceneShiftX = (1 - progress) * stageW * dirH;
         const startBaseX = stageW * 0.77 + outSceneShiftX * 0.42;
-        const startBaseY = stageH * 0.34;
+        const startBaseY = stageH * 0.34 - progress * shiftY * 0.42;
         const endBaseX = stageW * 0.49 + inSceneShiftX * 0.28;
-        const endBaseY = stageH * 0.49;
+        const endBaseY = stageH * 0.49 + (1 - progress) * shiftY * 0.28;
 
         kissCutouts.forEach((cutout, k) => {
           if (k >= kissVolleyCount) {
@@ -5268,7 +5284,7 @@
         const mIdx = munsterSlugs.indexOf(works[state.index].slug) + 1;
         const mNames = ['Lily Munster', 'Herman Munster', 'Eddie Munster', 'El Abuelo Munster'];
         cue.textContent = mIdx < 4
-          ? `Familia Munster (${mIdx}/4) · ${mNames[mIdx - 1]} · Sigue horizontal →`
+          ? `Familia Munster (${mIdx}/4) · ${mNames[mIdx - 1]} · Sigue recorriendo`
           : 'Familia Munster (4/4) · El Abuelo Munster · Sigue hacia adelante ↓';
       } else {
         cue.textContent = still ? 'Desplázate para recorrer ↕' : !transition ? phase === 'explore' ? 'Explora la superficie ↓' : 'Una pausa para mirar · sigue ↓' : isAjenjoPhoto ? 'Dispara y revela la foto ↓' : isRaraToAmor ? 'El azogue se disuelve · sigue ↓' : isTinCanPeelOuter ? 'Abre la lata de conserva · sigue ↓' : isJamesToMario ? 'La cantera de pizarra se quiebra · sigue ↓' : isJaioTo13n ? 'Deshilachar las costuras · sigue ↓' : isBowieToOlinga ? 'Refracción de estrella · sigue ↓' : isSeriesPortal ? 'Atravesando portal de serie ↓' : ({ E: 'Entra en la mirada ↓', H: 'Atravesar · sigue bajando ↓', V: 'Déjate llevar ↓', Z: (transition && works[base]?.slug === 'hugo-box') ? 'Entra en la lente rosa ↓' : 'Acércate ↓', P: 'Mezclar y volver a unir ↓' })[mode];
@@ -5392,7 +5408,9 @@
         const accel = clamp((instVel - motion.velocity) * 24, -1, 1);
         motion.current += step;
         const keepVelocity = Math.pow(0.68, dt);
-        motion.velocity = motion.velocity * keepVelocity + instVel * (1 - keepVelocity);
+        // Al invertir la marcha, la inclinación y el humo deben seguir el primer paso de vuelta.
+        // Conservamos el suavizado, sin arrastrar velocidad del sentido anterior.
+        motion.velocity = (sameDir ? motion.velocity * keepVelocity : 0) + instVel * (1 - keepVelocity);
         const energy = clamp(Math.abs(delta) * 2.4, 0, 1);
         const normVel = clamp(motion.velocity * 18, -1, 1);
         const tension = clamp(energy * 0.65 + Math.abs(normVel) * 0.35, 0, 1);

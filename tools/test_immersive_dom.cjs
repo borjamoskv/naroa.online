@@ -103,11 +103,17 @@ function create(route = '/', reduce = false, viewport = { width: 1024, height: 7
   scripts.forEach(src => w.eval(fs.readFileSync(path.join(output, src), 'utf8')));
   const find = selector => document.querySelector(selector);
   const click = selector => { const el = find(selector); assert.ok(el, selector); el.focus(); el.click(); };
+  function tick(ms = 16) {
+    time += ms;
+    const next = Array.from(callbacks.values());
+    callbacks.clear();
+    next.forEach(callback => callback(time));
+  }
   async function flush() {
     await new Promise(resolve => setImmediate(resolve));
     let frames = 0;
     while (callbacks.size && frames++ < 250) {
-      time += 16; const next = Array.from(callbacks.values()); callbacks.clear(); next.forEach(callback => callback(time));
+      tick();
       await new Promise(resolve => setImmediate(resolve));
     }
     assert.ok(frames < 250, 'Animation must settle');
@@ -122,7 +128,7 @@ function create(route = '/', reduce = false, viewport = { width: 1024, height: 7
   const ordered = listed.length && listed.length < pool.length ? listed.map(slug => pool.find(p => p.slug === slug)).filter(Boolean) : pool;
   const journey = stage && ordered.length === (listed.length || pool.length) ? w.NAROA_JOURNEY.create(ordered, w.NAROA_CATALOG.journey) : null;
   const distance = index => journey.at(index) * w.innerHeight;
-  return { dom, w, document, find, click, flush, wheel, key, observers, step, journey, distance, scroll: index => w.scrollTo({top:distance(index)}) };
+  return { dom, w, document, find, click, flush, tick, wheel, key, observers, step, journey, distance, scroll: index => w.scrollTo({top:distance(index)}) };
 }
 
 function checkArtworkPage(page, work) {
@@ -503,6 +509,21 @@ async function checkBurst(spec, width, limit, skip = false) {
   assert.equal(ui.document.querySelectorAll('#index-dialog .ix-w').length, works.length, 'El índice lleva un enlace por cada obra del catálogo');
   assert.equal(ui.find('#art-search'), null, 'El índice ya no tiene buscador');
   assert.equal(obraIndex.state().view, 'rostro', 'El índice abre con los rostros');
+  // flush exige que el índice abierto deje de solicitar fotogramas al llegar a la meta.
+  const indexPanel = ui.find('#index-dialog');
+  for (const fraction of [.75, .25]) {
+    const move = new ui.w.MouseEvent('pointermove', { clientX: ui.w.innerWidth * fraction, clientY: ui.w.innerHeight / 2 });
+    Object.defineProperty(move, 'pointerType', { value: 'mouse' });
+    indexPanel.dispatchEvent(move);
+    await ui.flush();
+    assert.ok(ui.find('#index-dialog .ix-face').style.transform.startsWith('translate3d(' + ((fraction - .5) * 10).toFixed(2) + 'px,'), 'El rostro se detiene y vuelve a seguir al ratón');
+  }
+  const layer = ui.find('#index-dialog .ix-capa[data-scroll]:not([data-scroll="0"])');
+  const beforeScroll = layer.style.transform;
+  indexPanel.scrollTop = 90;
+  indexPanel.dispatchEvent(new ui.w.Event('scroll'));
+  await ui.flush();
+  assert.notEqual(layer.style.transform, beforeScroll, 'El scroll reactiva el fondo con el puntero quieto');
   const facePieces = obraIndex.state().faces.flat();
   assert.ok(facePieces.length >= 12, 'Un rostro se compone con trozos de la cara');
   assert.equal(new Set(facePieces.map(piece => piece[1])).size, facePieces.length, 'Cada trozo del rostro sale de una obra distinta');
@@ -1554,6 +1575,18 @@ async function checkBurst(spec, width, limit, skip = false) {
     await armigoPage.flush();
     assert.ok(armigoPage.w.NAROA_FLUID.getState().splatCount > splatsBeforeScroll, 'Camera scroll momentum injects laminar vorticity splats into NAROA_FLUID');
     assert.equal(armigoPage.find('[data-gallery]').style.getPropertyValue('--velocity-depth'), '0px', '--velocity-depth returns to 0px after scroll settles');
+    const originY = armigoPage.w.scrollY;
+    const kinetics = () => armigoPage.w.NAROA_KINETICS.getState();
+    for (const hz of [60, 120, 144]) {
+      armigoPage.w.scrollTo({ top: originY + 360 });
+      for (let i = 0; i < hz / 12; i++) armigoPage.tick(1000 / hz);
+      assert.ok(kinetics().scrollVelocity > 0, `Avance a ${hz} Hz`);
+      armigoPage.w.scrollTo({ top: originY });
+      armigoPage.tick(1000 / hz);
+      assert.ok(kinetics().scrollVelocity < 0, `Primer fotograma de vuelta a ${hz} Hz`);
+      await armigoPage.flush();
+      assert.equal(kinetics().scrollVelocity, 0);
+    }
     armigoPage.dom.window.close();
 
     const julioPage = create('/obra/julio-iglesias-como-un-reloj-suizo/', false, { width: 1280, height: 800 }, null, 'on');
@@ -1852,9 +1885,21 @@ async function checkBurst(spec, width, limit, skip = false) {
   // El pase de cámara completo va al final: su peso hacía saltar el temporizador de asentamiento del scroll.
   full = create('/obra/marilyn-rocks/'); await full.flush();
   assert.equal(full.journey.entries.length, manifest.projects);
-  assert.deepEqual(Array.from(ui.w.NAROA_CATALOG.journey.scenes, e => e.mode).join(' '), 'E H V Z V E H Z V Z E V H H V Z H V Z P V H Z V H Z V H Z V H H Z E Z V H Z H Z Z V Z V Z H V Z H Z V Z H Z H H H H H Z H V Z V Z V Z H Z V H Z H H Z H H Z V H V Z Z V Z F');
+  assert.deepEqual(Array.from(ui.w.NAROA_CATALOG.journey.scenes, e => e.mode).join(' '), 'E H V Z H E V Z H Z E V H V H Z V H Z P V H Z V H Z V H Z V H V Z E Z H V Z H Z Z V Z H Z V H Z V Z H Z V Z H V H V H Z V H Z V Z H Z V Z H V Z H V Z H V Z H V H Z Z V Z F');
+  function checkAxes(entries) {
+    const axes = entries.filter(e => e.mode === 'H' || e.mode === 'V');
+    axes.forEach((e, i) => {
+      assert.equal(e.mode, i % 2 ? 'V' : 'H', e.slug);
+      assert.equal(e.direction, 1, 'La escalera avanza a la derecha y hacia abajo');
+    });
+  }
+  checkAxes(full.journey.entries);
+  checkAxes(series.journey.entries);
+  const cameraScore = full.w.NAROA_CATALOG.journey;
+  for (const hero of works) {
+    checkAxes(full.w.NAROA_JOURNEY.create([hero, ...works.filter(w => w !== hero)], cameraScore).entries);
+  }
   const modes = { E: 'eyes', H: 'horizontal', V: 'vertical', Z: 'zoom', P: 'puzzle' };
-  let horizontalDirection = -1, inHorizontal = false;
   for (let index = 0; index < works.length; index++) {
     const entry = full.journey.entries[index];
     assert.equal(entry.hold, index ? .25 : .45, 'Every artwork has the agreed viewing pause');
@@ -1889,6 +1934,8 @@ async function checkBurst(spec, width, limit, skip = false) {
       const outgoing = full.find(`[data-scene="${index}"]`), incomingScene = full.find(`[data-scene="${index + 1}"]`);
       const from = translation(outgoing), to = translation(incomingScene);
       const axis = entry.mode === 'H' ? 0 : 1, size = axis ? full.w.innerHeight : full.w.innerWidth;
+      assert.ok(to[axis] > 0 && from[axis] <= 0, entry.slug + ' entra desde la derecha o desde abajo');
+      assert.ok(to[1 - axis] === 0 && from[1 - axis] === 0, 'Un solo eje por peldaño');
       const munster = new Set(['lily-munster', 'herman-munster', 'eddie-munster', 'abuelo-munster']);
       const nextWork = works[index + 1];
       const isPaperTear = nextWork?.category === 'collage'
@@ -1977,16 +2024,6 @@ async function checkBurst(spec, width, limit, skip = false) {
       assert.ok(Number(lauraScene.dataset.vaivenCount) >= 2, 'Scrolling back and forth on LauraLore increments the vaivén counter');
       assert.ok(Number(lauraScene.dataset.vaivenZoom) > 1.68, 'Each LauraLore vaivén increases the progressive zoom into the eguzkilore');
     }
-    if (entry.mode === 'H') {
-      const specDir = full.w.NAROA_CATALOG.journey.scenes.find(s => s.slug === entry.slug)?.direction;
-      if (specDir !== undefined) {
-        horizontalDirection = specDir;
-      } else if (!inHorizontal) {
-        horizontalDirection *= -1;
-      }
-      assert.equal(entry.direction, horizontalDirection, 'Consecutive lateral panels share direction; a new block reverses it');
-    }
-    inHorizontal = entry.mode === 'H';
   }
   full.w.scrollTo({ top: full.distance(20) - .4 }); await full.flush();
   assert.equal(full.find('[data-gallery]').dataset.transition, 'hold', 'Native pixel rounding preserves the viewing pause at a direct-link boundary');
