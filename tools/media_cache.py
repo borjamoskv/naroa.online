@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guarda en una caché las variantes de imagen que cita la compilación.
+"""Restaura por nombre exacto y guarda las variantes de imagen de la compilación.
 
 Uso: media_cache.py <compilación> <caché>
 
@@ -21,6 +21,18 @@ TEXT = {".html", ".js", ".css", ".json", ".xml", ".txt", ".webmanifest"}
 NAME = re.compile(r"/immersive/media/([\w.\-]+)")
 HASH = re.compile(r"-([0-9a-f]{12})(?=-|\.)")
 WIDTH = re.compile(r"-w\d+\.(?:webp|avif)$")
+
+
+def restore(cache, destinations):
+    """Solo las variantes solicitadas. Una receta obsoleta puede llevar firma C2PA."""
+    restored = 0
+    for dest in destinations:
+        src = cache / dest.name
+        if not dest.exists() and src.is_file() and not src.is_symlink():
+            # La firma posterior puede modificar la copia, nunca la entrada de caché.
+            shutil.copy2(src, dest)
+            restored += 1
+    return restored
 
 
 def main(output, cache):
