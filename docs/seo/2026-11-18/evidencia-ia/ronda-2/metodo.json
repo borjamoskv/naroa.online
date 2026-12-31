@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-18",
+  "timezone": "Europe/Madrid",
+  "queries": [
+    "retratos personalizados para regalar Bilbao",
+    "regalos artísticos personalizados Bilbao"
+  ],
+  "google": {
+    "surface": "Modo IA",
+    "hl": "es",
+    "gl": "es",
+    "pws": 0,
+    "fresh_conversation_per_query": true,
+    "signed_in": true
+  },
+  "gemini": {
+    "surface": "Gemini IA",
+    "mode_label": "Carbon",
+    "technical_model_version": "No verificada",
+    "temporary_conversations": true,
+    "fresh_conversation_per_query": true,
+    "signed_in": true
+  },
+  "brand_in_prompt": false,
+  "regenerations": 0,
+  "notes": "Una respuesta por consulta y canal. No se desplegaron exhaustivamente paneles de fuentes. La primera consulta en Gemini pidió aclaración; no se respondió al cuestionario."
+}

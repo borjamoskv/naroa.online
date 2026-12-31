@@ -1,0 +1,60 @@
+heading Gemini ha dicho, Value: 6
+									167 text Gemini ha dicho
+								168 container model-response-message-contentr_364483d366770209
+									169 container p-rc_919bc833a6381e16-31
+										170 text En Bilbao tienes comercios y talleres locales especializados según el tipo de detalle o técnica de personalización que busques:
+										171 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de la cita de creacionesbilbao.com. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+									172 content list
+										173 container p-rc_919bc833a6381e16-32
+											174 text Creaciones Bilbao
+											175 text (C/ Orixe 46, San Ignacio): Taller con fabricación propia ideal para personalizar txapelas, artículos con la baldosa de Bilbao, tazas, cojines, copas grabadas y trofeos.
+											176 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de las citas de creacionesbilbao.com y Creaciones Bilbao. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+										177 container p-rc_919bc833a6381e16-33
+											178 text Regalos Bilbao
+											179 text (C/ Ogoño 2, Santutxu): Especializados en regalos con foto o texto (imanes, llaveros, relojes, camisetas y tazas) hechos en su propio taller, con la ventaja de que te enseñan una prueba antes de pagar.
+											180 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de las citas de Creaciones Bilbao y www.regalosbilbao.com. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+										181 container p-rc_919bc833a6381e16-34
+											182 text Orriak
+											183 text (C/ Artekale 22, Casco Viejo): Tienda de artesanía local famosa por sus figuras de hojas plegadas hechas a mano y detalles con temática vasca que diseñan a medida.
+											184 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de las citas de Orriak y Orriak. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+										185 container p-rc_919bc833a6381e16-35
+											186 text Sorpréndele
+											187 text (C/ Gregorio de la Revilla 1, Indautxu): Opción muy céntrica con un catálogo amplio de regalos originales, detalles para eventos y artículos personalizables.
+											188 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de la cita de www.sorprendele.com. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+										189 container p-rc_919bc833a6381e16-36
+											190 text La Casa de los Grabados
+											191 text (Estación de Abando, Plaza Circular 2): Práctico si buscas fotograbado rápido de mascotas, parejas, firmas o dedicatorias en colgantes, llaveros y placas.
+											192 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de la cita de casadelgrabado.com. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+										193 container p-rc_919bc833a6381e16-37
+											194 text Bilbao Ilusioa (C/ Bidebarrieta 16, Casco Viejo): Enfocados en serigrafía textil (camisetas y sudaderas para cuadrillas o eventos), botellas térmicas y tazas.
+											195 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de la cita de EUP. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+									196 container
+										197 text Si tienes en mente una ocasión concreta (cumpleaños,  boda,  jubilación o detalle de empresa) o un presupuesto aproximado,  dime qué idea llevas y afinamos la recomendación.
+									198 container
+										199 heading Para afinar la búsqueda según lo que necesites:, Value: 2
+											200 text Para afinar la búsqueda según lo que necesites:
+										201 button Buscar bordados personalizados en txapelas en Bilbao
+											202 text Buscar bordados personalizados en txapelas en Bilbao
+										203 button Ver opciones de cestas gourmet personalizadas
+											204 text Ver opciones de cestas gourmet personalizadas
+										205 button Encontrar talleres de joyería grabada en Bilbao
+											206 text Encontrar talleres de joyería grabada en Bilbao
+								207 button Rehacer
+								208 button Copiar
+								209 button Mostrar más opciones
+					105 container
+						106 container
+							107 pop up button (collapsed) Description: Subidas y herramientas, Secondary Actions: Expand
+							126 container
+								127 text entry area (settable) Description: Introduce una petición para Gemini, Value: 
+
+									210 text Pregunta a Gemini
+							111 container
+								112 pop up button (collapsed) Description: Abrir selector de modo, actualmente Carbon, Secondary Actions: Expand
+								211 container
+									212 checkbox Description: Dictar (⌘⇧D), Value: 0
+						151 text Gemini es una IA y puede cometer errores, incluso sobre personas. 
+						152 link Description: Tu privacidad y Gemini Se abre en una ventana nueva, Value: support.google.com/gemini?p=privacy_notice
+		164 text Buscando en la Web
+
+The focused UI element is 127 text entry area (settable) Description: Introduce una petición para Gemini, Value: 

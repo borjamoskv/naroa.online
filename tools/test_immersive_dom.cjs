@@ -275,7 +275,14 @@ async function checkBurst(spec, width, limit, skip = false) {
   assert.deepEqual(pieces().map(p => p.getAttribute('transform')), scattered, 'Reverse scroll follows exactly the same piece paths');
   puzzle.scroll(puzzleIndex); await puzzle.flush();
   assert.deepEqual(pieces().map(p => p.getAttribute('transform')), assembled);
+  assert.equal(puzzle.find('.puzzle-camera').style.visibility, 'inherit', 'Active puzzle SVG inherits scene visibility instead of forcing visible');
+  puzzle.scroll(puzzleIndex + 2); await puzzle.flush();
+  assert.equal(puzzle.find(`[data-scene="${puzzleIndex}"]`).style.visibility, 'hidden');
+  assert.equal(puzzle.find('.puzzle-camera').style.visibility, '', 'Hiding the puzzle scene clears inline SVG visibility');
+  assert.equal(puzzle.w.getComputedStyle(puzzle.find('.puzzle-camera')).visibility, 'hidden', 'Hidden puzzle scene hides its SVG');
+  puzzle.scroll(puzzleIndex); await puzzle.flush();
   puzzle.click('[data-fit]'); assert.ok(puzzle.find('.is-puzzle').classList.contains('puzzle-still'));
+  assert.equal(puzzle.find('.puzzle-camera').style.visibility, 'hidden', 'Fit mode hides the puzzle SVG while keeping the scene visible');
   puzzle.dom.window.close();
   const stillPuzzle = create('/obra/saio-puzzle/', true); await stillPuzzle.flush();
   assert.equal(stillPuzzle.document.querySelectorAll('[data-puzzle-piece]').length, 0, 'Reduced motion shows the intact photograph');
@@ -520,8 +527,7 @@ async function checkBurst(spec, width, limit, skip = false) {
   assert.equal(ui.find('#story-dialog .story-footer').pathname, '/retratos-por-encargo-bilbao/');
   assert.equal(ui.find('.lang-switch[data-lang="eu"]').pathname, '/eu' + ui.w.location.pathname);
   assert.equal(ui.find('[data-art-title]').textContent, 'Marilyn Rocks');
-  ui.click('[data-open-photos]'); await ui.flush();
-  assert.equal(ui.find('#work-gallery-dialog').open, true, 'The existing artwork photo overview is preserved');
+  assert.equal(ui.find('#work-gallery-dialog').open, true, 'La tarjeta abre la ficha de fotos');
   assert.equal(ui.document.querySelectorAll('.work-gallery-figure').length, works[0].photos.length);
   assert.ok(ui.find('[data-work-dissection]'), 'Work gallery dialog includes curatorial dissection deck');
   assert.ok(ui.find('[data-work-loupe]'), 'Work gallery plates include 3x pigment magnifying loupe');
@@ -1834,11 +1840,36 @@ async function checkBurst(spec, width, limit, skip = false) {
     const before = full.find(`[data-scene="${index}"]`).style.cssText;
     full.scroll(index + .7); await full.flush(); full.scroll(index + .3); await full.flush();
     assert.equal(full.find(`[data-scene="${index}"]`).style.cssText, before, 'Every camera pass reverses along the same path');
-    if ((entry.mode === 'H' || entry.mode === 'V') && entry.slug !== 'rockagipsy' && entry.slug !== 'ajenjo-cam' && entry.slug !== 'i-got-you-babe') {
+    const isTinCan = ['amor-en-conserva', 'dar-la-lata', 'enlatadas'].includes(entry.slug);
+    if (isTinCan) {
+      // La lata se pela en su sitio y descubre la obra siguiente, que ya espera debajo: no hay hueco entre las dos.
+      const outgoing = full.find(`[data-scene="${index}"]`), incomingScene = full.find(`[data-scene="${index + 1}"]`);
+      assert.match(outgoing.style.transform, /^translate3d\(0px, ?0px, ?0(px)?\)$/, 'The tin peels in place instead of sliding away');
+      assert.match(incomingScene.style.transform, /^translate3d\(0px, ?0px, ?0(px)?\)$/, 'The next work waits underneath the peeling tin');
+      assert.match(outgoing.style.clipPath, /^inset\(0(px)? 0(px)? [\d.]+% 0(px)?/, 'The tin is cut away from the bottom');
+    } else if ((entry.mode === 'H' || entry.mode === 'V') && entry.slug !== 'rockagipsy' && entry.slug !== 'ajenjo-cam' && entry.slug !== 'i-got-you-babe') {
       const translation = scene => /translate3d\(([-\d.]+)px,([-\d.]+)px,0\)/.exec(scene.style.transform).slice(1).map(Number);
-      const from = translation(full.find(`[data-scene="${index}"]`)), to = translation(full.find(`[data-scene="${index + 1}"]`));
+      const outgoing = full.find(`[data-scene="${index}"]`), incomingScene = full.find(`[data-scene="${index + 1}"]`);
+      const from = translation(outgoing), to = translation(incomingScene);
       const axis = entry.mode === 'H' ? 0 : 1, size = axis ? full.w.innerHeight : full.w.innerWidth;
-      assert.ok(Math.abs(Math.abs(to[axis] - from[axis]) - size) < .002, 'Full-screen panels meet exactly without an uncovered seam');
+      const munster = new Set(['lily-munster', 'herman-munster', 'eddie-munster', 'abuelo-munster']);
+      const nextWork = works[index + 1];
+      const isPaperTear = nextWork?.category === 'collage'
+        && !/mica|brillantina|dorad|kintsugi/i.test(`${nextWork.technique || ''} ${nextWork.support || ''}`)
+        && !(entry.slug === 'james-rocks' && nextWork.slug === 'mario-moreno')
+        && !(entry.slug === 'custom-jaio' && nextWork.slug === '13n')
+        && !(entry.slug === 'rara-avis' && nextWork.slug === 'amor-en-conserva')
+        && !(munster.has(entry.slug) && munster.has(nextWork.slug))
+        && entry.slug !== 'el-armigo-atomico' && nextWork.slug !== 'el-armigo-atomico'
+        && nextWork.slug !== 'entre-tantas-flores-de-dia';
+      if (isPaperTear) {
+        const dir = entry.mode === 'H' ? entry.direction : 1;
+        assert.match(incomingScene.style.clipPath, /^polygon\(/, 'Collage work enters with a torn-paper polygon clip');
+        assert.ok(from[axis] * dir <= 0 && to[axis] * dir >= 0, 'Outgoing panel never uncovers the opposite viewport edge');
+        assert.ok(size - Math.abs(to[axis] - from[axis]) >= .07 * .784 * size, 'Outgoing panel overlaps behind the torn-paper edge by at least the tear amplitude');
+      } else {
+        assert.ok(Math.abs(Math.abs(to[axis] - from[axis]) - size) < .002, 'Full-screen panels meet exactly without an uncovered seam');
+      }
     } else if (entry.slug === 'rockagipsy') {
       const rockaScene = full.find(`[data-scene="${index}"]`);
       assert.ok(rockaScene.style.transform.includes('rotate('), 'RockaGipsy tilts and falls laterally to reveal Hugo Box');

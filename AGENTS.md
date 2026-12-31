@@ -43,6 +43,7 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 | Story, compartir o el retrato de la visita | §6, §8.4 |
 | El retrato inicial (umbral) | §7 |
 | La interfaz de la galería, la lupa o `classic/data/lecturas.json` | §7b, §7d |
+| El índice de obras o la ficha de fotos de una obra | §7g |
 | Una tipografía en cursiva o `--font-serif` | §7f |
 | `/sobre-mi/`, `/trayectoria/` o las tarjetas sociales | §8 |
 | Cualquier texto visible o ruta interna en `app.js` | §9 |
@@ -54,6 +55,7 @@ Gobernanza general de la carpeta de proyectos: [Workspace AGENTS.md](file:///Use
 | `vercel.json`, `deploy.sh`, `_headers`, `_redirects` o `infra/` | §14 |
 | El índice de obra, sus vistas o `classic/data/miradas.json` | §15 |
 | `llms.txt`, `api/catalog.json`, el JSON-LD, `sameAs`, el feed o el H1 de una página de galería | §16 |
+| Un muelle, un seguimiento o cualquier cosa que avance fotograma a fotograma en `app.js` | §17 |
 
 ### 1. Sincronización Atómica 1:1 de Catálogo (`INV_CATALOG_SYNC_1TO1`)
 El catálogo revisado y el recorrido deben cubrir las mismas obras.
@@ -185,6 +187,11 @@ El gesto lateral del trackpad o del dedo pasa a la obra contigua en el mismo doc
 3. Si una de las dos pupilas queda fuera del recorte visible (La Llorona en un móvil en vertical), ese paso se hace con el zoom genérico. Con el zoom aún corto la foto nunca deja ver el fondo: la pupila se acerca al eje solo hasta donde la foto cubre la pantalla.
 4. El recorrido de `/sobre-mi/` tiene su propio corte (`eyePass`, `portraitPass`) y su propia tabla de ojos: allí la cámara sí entra hasta cubrir la pantalla, y así lo exige el test DOM.
 
+### 7g. Del índice a la ficha (`INV_INDEX_TO_PLATE`)
+1. En «Al azar» y «De un vistazo», si la galería tiene la obra, pulsar la tarjeta abre su ficha de fotos en la misma página (`openFromIndex` en `app.js`): la tarjeta entera, tal como se ve, crece hasta ser la primera foto de la ficha (`document.startViewTransition`), el índice se funde y cabecera, título y botones de la ficha aparecen encima; llevan nombre propio para pintarse sobre la foto mientras crece. Sin `startViewTransition`, sin efectos de movimiento o con la miniatura sin cargar, se abre como antes. Pedido el 2026-11-18.
+2. **No espera a la foto más de 150 ms**, y mientras espera la pantalla se queda quieta en el índice. Para que llegue antes, `gallery.warm` la empieza a cargar cuando el puntero se detiene 180 ms sobre una tarjeta o al pulsarla, con la misma fuente que pone la ficha (`plateSources`), y guarda las ocho últimas. Si la foto ya está cargada (`complete`) no se espera nada, ni siquiera a `decode()`: decodificarla de nuevo costaba más de 200 ms, a la vez que las fotos de la galería que salta por detrás a esa obra; la tarjeta ampliada queda debajo los fotogramas que tarde en pintarse. Si la foto está, se le quita la entrada desde la penumbra (`plate-open`); si no, esa entrada cubre la espera, sin hueco.
+3. Medido en el índice anterior el 2026-11-18 en Chrome con GPU, sin ventana, servido por HTTP con las cabeceras de `vercel.json`: del clic al inicio, 39–132 ms tras detener el puntero y 95–200 ms con `Enter` (sin la transición, la ficha sale en el fotograma siguiente). Para medirlo no vale interceptar peticiones con Playwright (`route`): desactiva la caché y la precarga nunca se aprovecha. Safari y Firefox, sin probar. Lo que cambia de página (desde `/series/vaivenes/` a una obra de fuera de la serie, o desde una página de texto) sigue con la transición entre páginas de siempre.
+
 ### 8. Voz y Citas de «Sobre mí» (`INV_LITERAL_QUOTES`)
 1. **Lo que va entre « » lo dijo Naroa:** en `/sobre-mi/`, en el hero de `/trayectoria/` y en las tarjetas sociales, todo texto entre comillas latinas es cita literal de su blog (`naroagutierrez.wordpress.com`). Lo omitido se marca con `[…]`, no se funden ni se recomponen frases, y cada nota manuscrita (`.kintsugi-chasm-spark`) nombra la entrada y el año de donde sale.
 2. **Lo que no es cita va en tercera persona y sin « »:** la presentación «En breve», el cierre y la lectura del espejo inverso solo usan datos del archivo (catálogo, `classic/data/exhibitions.json`, página de encargos); las cifras se calculan en el build, no se escriben a mano.
@@ -258,3 +265,9 @@ Auditado el 2026-11-18: `llms.txt`, `llms-full.txt` y `api/catalog.json` daban e
 3. **Las obras no llevan `offers`:** no consta cuáles están a la venta y varias son encargos que ya tienen dueño.
 4. **Cada página de galería tiene un H1 que dice qué es:** en la portada, el índice y la serie, una frase `.sr-only` con su descripción; el título de la obra en escena, que cambia con el recorrido, va en `h2[data-art-title]` (la hoja lo trata igual con `.art-bottom :is(h1,h2)`). En la página de una obra el H1 es su título, y su ficha (relato, técnica, soporte, medidas, año) va también en `<main>` como `[data-work-intro].sr-only`, la misma que abre «Sobre esta obra».
 5. **Fechas que constan:** en `feed.xml` una obra lleva su año como `dc:date` y ningún `pubDate` (no tiene fecha de publicación). Los años de `catalogo.json` no siempre son el de creación: Facebook y el blog dicen cuándo ya existía una obra, no cuándo se hizo, y no se corrigen sin confirmarlo. «La pensadora» decía 2023 y va sin año: con el mismo texto de ficha ya está en el álbum «Espejos del Alma» de Facebook el 14-07-2011, y el blog nombra «el lienzo "La Pensadora"» el 22-09-2015; que es la misma pieza se confirmó el 2026-11-18.
+
+
+### 17. Cinemática con el reloj (`INV_CLOCK_KINEMATICS`)
+1. **Lo que se mueve con muelle va con el tiempo real, no con los fotogramas.** Al principio de `app.js`: `spring` (oscilador amortiguado con su solución exacta), `follow` (primer orden; `rate` es la fracción que recorría en un fotograma de 60 Hz) y `frameDt` (segundos entre fotogramas; el primero tras una pausa dura lo que suelen durar los de esa pantalla). Cada muelle se da en `SPRINGS` por su frecuencia propia y su amortiguamiento, ajustados a los que se afinaron a 60 Hz. Medido el 2026-11-18 con un reloj de fotogramas manual: el paneo de la galería coincide al centésimo de píxel a 60 y a 120 Hz (antes, a los 33 ms, iba en 0,56 px a 60 Hz y en 4,75 a 120, y los imanes doblaban su rebote). No se vuelve a escribir un muelle por fotograma (`v = v * 0.56 + d * 0.24`). La cámara que sigue al scroll lleva su propio `dt` en fotogramas de 60 Hz, sin recortar hasta 240 Hz.
+2. **El paneo no salta:** al echar a andar la cámara, el paneo de la obra con el puntero vuelve a cero con su muelle (`releasePan`; antes, de golpe, hasta 4,4 px en un fotograma). A cero de golpe (`resetPan`) solo en los saltos del índice y de la barra de progreso, sin efectos de movimiento y en «Ver imagen completa».
+3. **Sin bucles de sobra:** un solo bucle por elemento (se programa si no hay otro pendiente) y ninguno para lo que no se ve: la lente líquida está retirada en `app.css` y no calcula (antes abría un bucle nuevo con cada movimiento del ratón); la baraja de Trayectoria se para al quedarse quieta. Las tarjetas no se inclinan en 3D: el giro nunca llegaba a verse (el `:hover`, el giro del papel o el sesgo editorial de cada una pisaban su `transform`) y sus reglas les quitaban sus propias transiciones.

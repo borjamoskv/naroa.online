@@ -1,0 +1,45 @@
+heading Gemini ha dicho, Value: 6
+										35 text Gemini ha dicho
+									36 container model-response-message-contentr_3607489547e91ec8
+										37 container
+											38 text En Bilbao tienes opciones muy distintas para encargar un retrato según busques pintura artística,  ilustración o fotografía de estudio.  Dime qué tienes en mente para darte recomendaciones,  precios orientativos y opciones ajustadas a lo que necesitas:
+										39 container
+											40 text ¿Qué tipo de retrato buscas? Paso 1/3
+											41 checkbox Pintura o dibujo tradicional (óleo, acuarela, carboncillo, grafito), Value: 0
+												42 text Pintura o dibujo tradicional (óleo, acuarela, carboncillo, grafito)
+											43 checkbox Ilustración personalizada o caricatura (digital o impresa), Value: 0
+												44 text Ilustración personalizada o caricatura (digital o impresa)
+											45 checkbox Sesión de fotografía de retrato (estudio o exterior), Value: 0
+												46 text Sesión de fotografía de retrato (estudio o exterior)
+											47 checkbox No lo tengo claro / Ver varias opciones, Value: 0
+												48 text No lo tengo claro / Ver varias opciones
+											49 text entry area (settable) Otro formato (ej. escultura, grabado, collage...)
+											50 button Saltar
+											51 button (disabled) Siguiente
+									52 button Rehacer
+									53 button Copiar
+									54 button Mostrar más opciones
+						55 container
+							56 container
+								57 pop up button (collapsed) Description: Subidas y herramientas, Secondary Actions: Expand
+								58 container
+									59 text entry area (settable) Description: Introduce una petición para Gemini, Value: 
+
+										60 text Pregunta a Gemini
+								61 container
+									62 pop up button (collapsed) Description: Abrir selector de modo, actualmente Carbon, Secondary Actions: Expand
+									63 container
+										64 checkbox Description: Dictar (⌘⇧D), Value: 0
+							65 text Gemini es una IA y puede cometer errores, incluso sobre personas. 
+							66 link Description: Tu privacidad y Gemini Se abre en una ventana nueva, Value: support.google.com/gemini?p=privacy_notice
+			67 container Encuesta
+				68 container
+					69 text ¿Qué tan satisfecho(a) estás con esta conversación hasta ahora?
+					70 button Description: Cerrar encuesta, ID: button
+					71 button Description: Valorar con un 1 de 5: Para nada satisfecho(a), ID: button
+					72 button Description: Valorar con un 2 de 5, ID: button
+					73 button Description: Valorar con un 3 de 5, ID: button
+					74 button Description: Valorar con un 4 de 5, ID: button
+					75 button Description: Valorar con un 5 de 5: Sumamente satisfecho(a), ID: button
+
+The focused UI element is 59 text entry area (settable) Description: Introduce una petición para Gemini, Value: 

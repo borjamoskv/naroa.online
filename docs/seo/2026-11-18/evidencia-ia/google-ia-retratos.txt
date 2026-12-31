@@ -1,0 +1,144 @@
+heading Respuesta del Modo IA para retratos por encargo Bilbao, Value: 3
+							41 text Respuesta del Modo IA para retratos por encargo Bilbao
+						42 container
+							43 text En Bilbao existen varios  estudios de arte y artistas independientes  que realizan retratos personalizados por encargo en técnicas como óleo, acuarela, carboncillo o lápiz
+						44 text . Puedes acudir presencialmente a sus talleres para entregar tus fotografías y definir el formato o contactar con ellos a través de sus páginas web.
+						45 link Description: naroagutierrezgil.com, Value: naroagutierrezgil.com/retratos-por-encargo-bilbao/
+						46 button naroagutierrezgil.com (+2) - Resultados relacionados
+							47 text naroagutierrezgil.com
+							48 text  +2
+						49 container Mapa de retratos por encargo Bilbao
+							50 container
+								51 text Map data ©2026 Google, Inst. Geogr. Nacional
+								52 link Description: Terms, Value: google.com/intl/es-ES/help/terms_maps/
+								53 button Map Scale: 500 m per 72 pixels
+									54 container
+										55 text 500 m 
+							56 button Mostrar mapa
+							57 container
+								58 button Ampliar
+								59 button Reducir
+						60 heading Estudios y academias con servicio de encargos, Value: 4
+							61 text Estudios y academias con servicio de encargos
+						62 content list
+							63 container
+								64 AXListMarker • 
+								65 text Estudio de Pintura Morkecho.  Situado en 
+								66 link Description: Salbe Kalea, 3, Value: morkecho.com/encargo-retrato-morkecho.htm
+								67 text , este estudio dirigido por Julia Morkecho realiza retratos al óleo, pastel, carboncillo, acuarela, sanguina y acrílico en distintos tamaños. Ofrecen una primera entrevista presencial para acordar la composición y revisiones posteriores antes de la entrega final.
+								68 link Description: morkecho.com, Value: morkecho.com/encargo-retrato-morkecho.htm
+								69 button morkecho.com (+1) - Resultados relacionados
+									70 text morkecho.com
+									71 text  +1
+							72 container
+								73 AXListMarker • 
+								74 text espacioArte.  Ubicado en 
+								75 link Description: Alameda de Recalde, 1, Value: espacioarte.eus/encargos/
+								76 text , aceptan encargos de dibujo y pintura figurativa sobre distintos soportes. Sus plazos habituales son de un mínimo de dos semanas para técnicas secas en blanco y negro, y de al menos un mes para pintura a color.
+								77 link Description: espacioarte, Value: espacioarte.eus/encargos/
+								78 button espacioarte (+1) - Resultados relacionados
+									79 text espacioarte
+									80 text  +1
+							81 container
+								82 AXListMarker • 
+								83 text Estudio Arrieta.  Localizado en 
+								84 link Description: Arbidea Kalea, 12, Value: estudioarrieta.com/cuadros-por-encargo-y-otros-servicios/
+								85 text , realizan retratos a medida, caricaturas y cuadros personalizados en cualquier técnica pictórica a partir de tus ideas o fotografías.
+								86 link Description: estudioarrieta.com, Value: estudioarrieta.com/cuadros-por-encargo-y-otros-servicios/
+								87 button estudioarrieta.com (+1) - Resultados relacionados
+									88 text estudioarrieta.com
+									89 text  +1
+						90 heading Artistas e ilustradores independientes, Value: 4
+							91 text Artistas e ilustradores independientes
+						92 content list
+							93 container
+								94 AXListMarker • 
+								95 button Naroa Gutiérrez Gil
+								96 text .  Artista bilbaína que crea 
+								97 link Description: retratos personalizados hechos a mano, Value: naroagutierrezgil.com/retratos-por-encargo-bilbao/
+								98 text  a partir de fotografías e historias personales. Trabaja con técnicas tradicionales y mixtas que incluyen dibujo, pintura, collage y soportes de madera.
+								99 link Description: naroagutierrezgil.com, Value: naroagutierrezgil.com/retratos-por-encargo-bilbao/
+								100 button naroagutierrezgil.com - Resultados relacionados
+									101 text naroagutierrezgil.com
+							102 container
+								103 AXListMarker • 
+								104 button Alberto Muriel
+								105 text .  Ilustrador con estudio en 
+								106 link Description: Grupo Santo Domingo de Guzmán, 7, Value: albertomuriel.es/
+								107 text , especializado en retratos en acuarela tanto por encargo previo como dibujados en vivo durante bodas y eventos.
+								108 link Description: Alberto Muriel, Value: albertomuriel.es/
+								109 button Alberto Muriel (+1) - Resultados relacionados
+									110 text Alberto Muriel
+									111 text  +1
+							112 container
+								113 AXListMarker • 
+								114 text Galería Verónica Bilbao.  Ofrece 
+								115 link Description: retratos por encargo, Value: veronicabilbaoartist.com/producto/retratos-por-encargo/
+								116 text  enfocados en pintura al óleo y acuarela para retratos individuales, infantiles o familiares con pedido directo online.
+								117 link Description: veronicabilbaoartist.com, Value: veronicabilbaoartist.com/producto/retratos-por-encargo/
+								118 button veronicabilbaoartist.com - Resultados relacionados
+									119 text veronicabilbaoartist.com
+						120 heading Consejos antes de hacer tu encargo, Value: 4
+							121 text Consejos antes de hacer tu encargo
+						122 content list
+							123 container
+								124 AXListMarker • 
+								125 text Plazos de entrega.  Los retratos a lápiz o acuarela suelen requerir entre una y dos semanas, mientras que los óleos sobre lienzo necesitan entre tres y cinco semanas debido al tiempo de secado.
+							126 container
+								127 AXListMarker • 
+								128 text Calidad de la fotografía.  Aporta imágenes nítidas, con buena iluminación y alta resolución para que el artista pueda captar con precisión los rasgos y expresiones.
+							129 container
+								130 AXListMarker • 
+								131 text Presupuesto previo.  El precio varía según el tamaño del soporte, la técnica elegida y el número de personas o mascotas incluidas en la obra.
+								132 link Description: cabiroart.com, Value: cabiroart.com/es/
+								133 button cabiroart.com (+2) - Resultados relacionados
+									134 text cabiroart.com
+									135 text  +2
+						136 text Si quieres que te ayude a afinar la búsqueda, cuéntame:
+						137 content list
+							138 container
+								139 AXListMarker • 
+								140 text Qué  técnica o estilo  prefieres (óleo, acuarela, lápiz, caricatura)
+							141 container
+								142 AXListMarker • 
+								143 text Si es para una  fecha concreta  o regalo
+							144 container
+								145 AXListMarker • 
+								146 text El  número de personas o mascotas  que aparecerán en el retrato
+						147 text Con estos datos puedo recomendarte la opción que mejor encaje con tus plazos y presupuesto.
+						148 container
+							149 text Las respuestas de la IA pueden contener errores. 
+							150 link Description: Más información sobre el Modo IA, Value: support.google.com/websearch?p=aimode
+						151 button Copiar texto
+						152 button Compartir
+						153 container fbproxyMYLAbd_8b_0
+							154 checkbox Description: Buena respuesta, Value: 0
+							155 checkbox Description: Mala respuesta, Value: 0
+						156 button (collapsed) Description: Más opciones para la respuesta: retratos por encargo Bilbao, Secondary Actions: Expand
+						157 container
+							158 content list
+								159 container
+									160 link Description: Retratos por encargo - Galería Verónica Bilbao, Value: veronicabilbaoartist.com/producto/retratos-por-encargo/
+									161 text veronicabilbaoartist.com
+									162 button Description: Acerca de este resultado, ID: snui-atr-Ua_9asuhBILy7M8PiuO2cQ_vwnxmq_8
+									163 text Retratos por encargo - Galería Verónica Bilbao
+									164 text Exclusivos retratos por encargo que capturan la esencia de tu vida. ¡Haz tu pedido hoy y transforma tus recuerdos en obras de arte...
+								165 container
+									166 link Description: Retratos Estudio Morkecho :: Bilbao, Bizkaia, Vizcaya ..., Value: morkecho.com/encargo-retrato-morkecho.htm
+									167 text morkecho.com
+									168 button Description: Acerca de este resultado, ID: snui-atr-Ua_9asuhBILy7M8PiuO2cQ_vwnxmq_12
+									169 text Retratos Estudio Morkecho :: Bilbao, Bizkaia, Vizcaya ...
+									170 text Retratos al óleo, pastel, carboncillo, acuarela, sanguina, acrílicos, en diferentes tamaños y formatos.
+								171 container
+									172 link Description: Retrato por encargo en Bilbao y Retratos personalizados, Value: naroagutierrezgil.com/retratos-por-encargo-bilbao/
+									173 text naroagutierrezgil.com
+									174 button Description: Acerca de este resultado, ID: snui-atr-Ua_9asuhBILy7M8PiuO2cQ_vwnxmq_15
+									175 text Retrato por encargo en Bilbao y Retratos personalizados
+									176 text 5 nov 2026 —  Encarga un retrato hecho a mano a partir de tu historia y fotografía en dibujo, pintura, collage, madera y objetos.
+							177 button (collapsed) Description: Mostrar todos los resultados relacionados, Secondary Actions: Expand
+					33 container
+						35 container
+							36 text entry area (settable) Pregunta lo que quieras
+							37 pop up button (collapsed) Description: Añade archivos y herramientas, y selecciona un modelo, Secondary Actions: Expand
+							38 button Micrófono
+		178 text La respuesta de Modo IA está lista

@@ -1,0 +1,55 @@
+heading Has dicho regalos artísticos personalizados Bilbao, Value: 5
+									118 text Has dicho  regalos artísticos personalizados Bilbao
+								119 text regalos artísticos personalizados Bilbao
+							120 button Copiar petición
+							121 button Editar
+							122 container
+								123 heading Gemini ha dicho, Value: 6
+									124 text Gemini ha dicho
+								125 container model-response-message-contentr_0d01ac7da405bf4f
+									126 container p-rc_d67985ddd9bc1d3a-24
+										127 text Bilbao concentra la mayoría de sus talleres de autor y tiendas de creación a medida en el  Casco Viejo  y  Bilbao La Vieja , con opciones que van desde la joyería escultórica hasta el retrato por encargo o las experiencias creativas.
+										128 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de la cita de En Marmoka, somos tu tienda artesanal de diseño exclusivo. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+									129 content list
+										130 container
+											131 text Artesanía en madera, papel y grabado: Orriak  (Artekale,  22) fabrica a mano en su propio taller libros plegados ( book folding ),  láminas e ilustraciones en madera grabadas al detalle para fechas señaladas.  A pocos metros, Marmoka Artisau Gunea  (Carnicería Vieja,  21) reúne a creadoras locales y acepta encargos exclusivos de cerámica,  ilustración y accesorios eligiendo materiales y colores desde cero.
+										132 container p-rc_d67985ddd9bc1d3a-25
+											133 text Joyería de autor y textil lento: En la zona creativa de Bilbao La Vieja,  Ganboa Jewellery  (Aretxaga, 5) diseña joyas contemporáneas personalizadas pieza a pieza, mientras que  Estudio 14  (Dos de Mayo, 14) confecciona prendas y complementos artesanales a medida a la vista del público.
+											134 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de la cita de bilbaoDendak. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+										135 container p-rc_d67985ddd9bc1d3a-26
+											136 text Arte visual y fotografía única: Iris Galerie  (Bidebarrieta, Casco Viejo) fotografía el iris en alta resolución —individual, en pareja o en familia— para convertirlo en un cuadro de gran formato en minutos.
+											137 text Si prefieres obra pictórica tradicional,  EspacioArte  realiza retratos e ilustraciones por encargo en grafito, acuarela u óleo (requiere entre 2 semanas y 3 meses de margen según la técnica).
+											138 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de las citas de Iris Galerie y espacioarte. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+										139 container p-rc_d67985ddd9bc1d3a-27
+											140 text Regalar el proceso creativo: Espacios como  Cocomotora  (San Francisco, 5) o  Kéyah Estudio  ofrecen bonos regalo para talleres monográficos de cerámica artesanal, pintura o  tufting  (creación de alfombras textiles), ideales si prefieres regalar la experiencia de crear la pieza.
+											141 pop up button (collapsed) Secondary Actions: Expand, Description: Consulta los detalles de la fuente de la cita de Kéyah estudio. Pulsa Intro para abrir el cuadro de diálogo de fuentes.
+									142 container
+										143 text Si tienes en mente un presupuesto aproximado,  el estilo de la persona o con cuánta antelación lo necesitas,  afinamos el tiro hacia el taller exacto.
+									144 container
+										145 heading Para afinar la búsqueda según lo que tengas en mente:, Value: 2
+											146 text Para afinar la búsqueda según lo que tengas en mente:
+										147 button Ilustradores y retratistas por encargo en Bilbao
+											148 text Ilustradores y retratistas por encargo en Bilbao
+										149 button Bonos regalo de talleres de cerámica y arte
+											150 text Bonos regalo de talleres de cerámica y arte
+										151 button Opciones rápidas para recoger esta misma semana
+											152 text Opciones rápidas para recoger esta misma semana
+								153 button Rehacer
+								154 button Copiar
+								155 button Mostrar más opciones
+					30 container
+						31 container
+							32 pop up button (collapsed) Description: Subidas y herramientas, Secondary Actions: Expand
+							98 container
+								99 text entry area (settable) Description: Introduce una petición para Gemini, Value: 
+
+									156 text Pregunta a Gemini
+							36 container
+								37 pop up button (collapsed) Description: Abrir selector de modo, actualmente Carbon, Secondary Actions: Expand
+								157 container
+									158 checkbox Description: Dictar (⌘⇧D), Value: 0
+						113 text Gemini es una IA y puede cometer errores, incluso sobre personas. 
+						114 link Description: Tu privacidad y Gemini Se abre en una ventana nueva, Value: support.google.com/gemini?p=privacy_notice
+		159 text Buscando en la Web
+
+The focused UI element is 99 text entry area (settable) Description: Introduce una petición para Gemini, Value: 
