@@ -71,6 +71,7 @@ El catálogo revisado y el recorrido deben cubrir las mismas obras.
 **Descripción de cada obra:** su relato (`story`); si el relato es solo una ficha técnica («Ficha técnica: …») o tiene menos de 90 caracteres, el texto alternativo de la obra (`work_alt`: título, técnica, soporte y autora), que no se repite entre obras y ya está traducido. Al pasar de obra dentro de la galería, `app.js` vuelve a poner el relato en esas etiquetas; al buscador le llega la del HTML.
 
 **Caché:** `immutable` solo para archivos con versión en el nombre (hash de 12 cifras o sufijo `-vN`). `tools/check_immersive_site.py` falla si una regla de `vercel.json` se lo da a cualquier otro.
+Las variantes de calidad distinta de la habitual (72 para miniaturas y 88 para el resto) llevan la calidad en el nombre, por ejemplo `-view-3468-q82.webp`. Al cambiar la receta predeterminada también hay que versionar la URL. La caché conserva los archivos citados y los anchos generados para cada `-view.webp` citada.
 
 **Recursos citados:** el build copia toda imagen que citan `app.js` y `app.css` y se detiene si alguna no existe; `tools/check_immersive_site.py` falla si un script o una hoja de estilo publicados citan un recurso ausente.
 
@@ -155,7 +156,7 @@ El catálogo revisado y el recorrido deben cubrir las mismas obras.
 ### 7b. La Interfaz Desaparece al Contemplar (`INV_INTERFACE_DISSOLVES`)
 1. **Ampliación de §7:** la pureza del hero se extiende a toda la galería. Con la obra quieta `CALM_MS = 3200` ms, `body.is-contemplating` retira cabecera, título, recorrido, progreso y velo (`opacity`, sin `inert` ni `display`), dejando solo la obra. En el umbral, además, baja la luz de sala (`.hero-threshold-shade::after`): queda encendida la lente. El umbral no lleva esquirlas ni otros adornos flotantes de cristal (retirados el 2026-11-18).
 2. **Vuelve con cualquier gesto:** movimiento del puntero (> 6 px), pulsación, rueda, toque, scroll, tecla o foco. Nunca se retira con un diálogo o «Más» abiertos, con foco visible en la interfaz, con «CONTINUE?» en pantalla ni en «Solo obra» manual.
-3. **Salida siempre accesible:** `Encargos` y `Contacto` están en la cabecera de la galería y siguen en el DOM mientras está retirada; un gesto la devuelve. Con `prefers-reduced-motion` el cambio es instantáneo.
+3. **Salida siempre accesible:** `Encargos` y `Contacto` están en la cabecera de la galería en escritorio. Hasta 760 px, «Encargos» sigue en la cabecera junto a «Obras» y «Contacto» queda en el menú. Un gesto devuelve la cabecera. En móvil, «Solo obra» pasa junto a «Cerrar» en el menú. Al recuperar los controles, el foco vuelve a «Menú». Con `prefers-reduced-motion` el cambio es instantáneo.
 4. **Menú en pantallas pequeñas:** las secciones, los créditos del sonido y los enlaces finales se desplazan juntos. La cabecera con «Cerrar» queda visible y respeta los márgenes de la pantalla; las filas del menú y los enlaces del pie tienen un mínimo táctil de 44 px.
 5. **Vista completa:** el botón está junto a las flechas. La foto conserva sus colores y sus bordes, con espacio reservado para la cabecera y la ficha.
 

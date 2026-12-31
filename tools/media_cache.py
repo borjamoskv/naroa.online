@@ -5,10 +5,11 @@ Uso: media_cache.py <compilación> <caché>
 
 `deploy.sh` lo llama en Vercel tras compilar: copia a la caché (con enlaces duros
 si se puede) cada archivo de `<compilación>/immersive/media/` cuyo nombre aparece
-en algún HTML, JS, CSS, JSON o XML de la compilación, o comparte huella de fuente
-(las 12 cifras del nombre) con uno que aparece: las variantes por ancho
-(`-w1024.avif`…) las compone el navegador a partir de la `-view.webp`. Lo que
-nadie cita no se guarda, así que la caché no crece con fotos retiradas.
+en algún HTML, JS, CSS, JSON o XML de la compilación, y las variantes por ancho
+(`-w1024.avif`…) de una `-view.webp` citada, que el navegador compone a partir de
+ella. Lo que nadie cita no se guarda: la caché no crece con fotos retiradas ni
+conserva la versión anterior de una variante que cambió de receta y de nombre
+(`-view-3468.webp` → `-view-3468-q80.webp`).
 """
 import os
 import re
@@ -19,6 +20,7 @@ from pathlib import Path
 TEXT = {".html", ".js", ".css", ".json", ".xml", ".txt", ".webmanifest"}
 NAME = re.compile(r"/immersive/media/([\w.\-]+)")
 HASH = re.compile(r"-([0-9a-f]{12})(?=-|\.)")
+WIDTH = re.compile(r"-w\d+\.(?:webp|avif)$")
 
 
 def main(output, cache):
@@ -28,12 +30,12 @@ def main(output, cache):
         if path.suffix in TEXT and path.is_file():
             cited.update(NAME.findall(path.read_text(errors="ignore")))
     cache.mkdir(parents=True, exist_ok=True)
-    hashes = {m.group(1) for name in cited for m in [HASH.search(name)] if m}
+    views = {m.group(1) for name in cited if name.endswith("-view.webp") for m in [HASH.search(name)] if m}
     kept = 0
     for src in sorted(media.iterdir()) if media.is_dir() else []:
         name = src.name
         m = HASH.search(name)
-        if not src.is_file() or (name not in cited and not (m and m.group(1) in hashes)):
+        if not src.is_file() or (name not in cited and not (m and WIDTH.search(name) and m.group(1) in views)):
             continue
         dest = cache / name
         try:

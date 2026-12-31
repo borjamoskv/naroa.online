@@ -272,9 +272,17 @@ def build(output, minify=True):
             raise FileNotFoundError(f"Reviewed image missing: {src}")
         digest = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
         variant = "thumb" if thumb else "view" if limit == VIEW_LIMIT else f"view-{limit}"
+        default_q = 72 if thumb else 88
+        q = quality if quality is not None else default_q
+        # La calidad que no es la de serie va en el nombre (AGENTS.md §1, «Caché»): una variante ya hecha no se
+        # vuelve a optimizar y su URL es inmutable, así que con el mismo nombre un cambio de calidad no llegaba
+        # a publicarse (el retrato del umbral siguió a 94 tras bajarlo a 82).
+        if q != default_q:
+            if variant == "view":
+                raise ValueError(f"{src}: la variante «view» va a la calidad de serie; de su nombre salen las de cada ancho")
+            variant += f"-q{q}"
         name = f"{source.stem}-{digest}-{variant}.webp"
         dest = media / name
-        q = quality if quality is not None else (72 if thumb else 88)
         jobs[dest] = (source, limit, q, "WEBP", None)
         originals.add(src)
         url = "/immersive/media/" + name

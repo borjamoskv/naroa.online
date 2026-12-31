@@ -5889,8 +5889,26 @@
       if (workGallery.open && photoReturnFocus?.isConnected) photoReturnFocus.focus({ preventScroll: true });
       photoReturnFocus = null;
     });
-    function quiet(value) { state.quiet = value; if (value) resetDwell(); render(); metadata(); (value ? $('[data-restore]', stage) : $('[data-quiet]')).focus(); }
-    $('[data-quiet]').addEventListener('click', () => quiet(true)); $('[data-restore]', stage).addEventListener('click', () => quiet(false));
+    const quietButton = $('[data-quiet]'), quietHome = quietButton.nextElementSibling;
+    const mobileNav = matchMedia('(max-width: 760px)');
+    function placeQuiet() {
+      const target = mobileNav.matches ? $('.menu-top [data-close-dialog]', menu) : quietHome;
+      target.before(quietButton);
+    }
+    mobileNav.addEventListener('change', placeQuiet);
+    placeQuiet();
+    function quiet(value) {
+      state.quiet = value;
+      if (value) resetDwell();
+      render(); metadata();
+      const trigger = mobileNav.matches ? $('[data-open-menu]') : quietButton;
+      (value ? $('[data-restore]', stage) : trigger).focus();
+    }
+    quietButton.addEventListener('click', () => {
+      if (menu.open) menu.close();
+      quiet(true);
+    });
+    $('[data-restore]', stage).addEventListener('click', () => quiet(false));
     function imageBox(img, nw, nh) {
       if (!img || !nw || !nh) return;
       const rect = img.getBoundingClientRect(), style = getComputedStyle(img);

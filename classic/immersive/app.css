@@ -4453,9 +4453,11 @@ dialog.ix .ix-plate a { margin-left: .7em; color: inherit; white-space: nowrap; 
 
 /* ─── Acabado (2026-12-11) ────────────────────────────────────────────────
    Cabecera móvil en una sola fila: los idiomas van en el pie del menú (§9.6), «Solo obra»
-   no se parte y los enlaces bajan a 11 px. La entrada, «Ver imagen completa» y el volumen
+   pasa al menú y los enlaces bajan a 11 px. La entrada, «Ver imagen completa» y el volumen
    son texto con trazo a mano, no cajas (sin botones de plantilla). */
 @media (max-width: 760px) {
+  .site-nav nav > .desktop-link[href$="/retratos-por-encargo-bilbao/"] { display: inline-flex; }
+  dialog.menu-dialog .menu-top > [data-quiet] { min-height: 44px; color: inherit; font-size: 12px; }
   .site-nav nav > a.lang-switch { display: none; }
   .site-nav .signature small { font-size: 8px !important; letter-spacing: .12em; }
 }
@@ -4469,17 +4471,12 @@ dialog.ix .ix-plate a { margin-left: .7em; color: inherit; white-space: nowrap; 
   .site-nav nav > a, .site-nav nav > button { letter-spacing: .03em; }
   .site-nav .signature > span { font-size: 28px; }
 }
-@media (max-width: 350px) {
-  .site-nav nav > button[data-quiet] { max-width: 4.5rem; white-space: normal; text-align: left; line-height: 1.25; }
-}
-/* «Artwork only» y «Lana soilik» son más largos: pasan a dos líneas antes. */
-@media (max-width: 380px) {
-  html:is([lang="en"], [lang="eu"]) .site-nav nav > button[data-quiet] { max-width: 4.5rem; white-space: normal; text-align: left; line-height: 1.25; }
-}
-@media (max-width: 340px) {
-  .site-nav .signature > span { font-size: 24px; }
-  .site-nav nav { column-gap: 6px; }
+@media (max-width: 400px) {
   .site-nav nav > [data-open-menu] > span[aria-hidden] { display: none; }
+}
+@media (max-width: 360px) {
+  header.site-nav { padding-inline: 3%; gap: 8px; }
+  header.site-nav nav { column-gap: 6px; }
 }
 .hero-entry-primary, .hero-entry-silent, .art-fit {
   position: relative; padding: .35rem 0 .55rem; border: 0; background: none; color: #fffdf4;

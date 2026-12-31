@@ -42,7 +42,7 @@ function create(route = '/', reduce = false, viewport = { width: 1024, height: 7
     beforeParse(w) {
       Object.defineProperty(w, 'innerWidth', { value: viewport.width, configurable: true });
       Object.defineProperty(w, 'innerHeight', { value: viewport.height, configurable: true });
-      w.matchMedia = () => ({ matches: reduce, addEventListener() {} });
+      w.matchMedia = query => ({ matches: query === '(max-width: 760px)' ? viewport.width <= 760 : reduce, addEventListener() {} });
       if (effects) w.localStorage.setItem('naroa-effects', effects);
       if (settings.preference) w.localStorage.setItem('naroa-score-preference', settings.preference);
       if (settings.resume) w.sessionStorage.setItem('naroa-score-on', '1');
@@ -592,6 +592,12 @@ async function checkBurst(spec, width, limit, skip = false) {
   ui.dom.window.close();
 
   const mobile = create('/', false, { width: 390, height: 844 }); await mobile.flush();
+  mobile.click('[data-open-menu]'); await mobile.flush();
+  mobile.click('#menu-dialog [data-quiet]'); await mobile.flush();
+  assert.equal(mobile.find('#menu-dialog').open, false);
+  assert.ok(mobile.document.body.classList.contains('is-quiet'));
+  mobile.click('[data-restore]'); await mobile.flush();
+  assert.equal(mobile.document.activeElement, mobile.find('[data-open-menu]'));
   await eyeMatch(mobile, 0, [[.635,.392],[.683,.417]]); mobile.dom.window.close();
 
   const deepLink = create('/obra/amy-rocks/'); await deepLink.flush();
