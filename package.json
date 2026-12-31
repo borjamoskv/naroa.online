@@ -11,7 +11,7 @@
     "sync:blog": "python3 tools/sync_blog.py",
     "test:lint": "oxlint classic/immersive tools infra",
     "test:sources": "python3 tools/check_catalog_sources.py",
-    "test:site": "python3 tools/check_catalog_sources.py && python3 tools/check_immersive_site.py && node --max-old-space-size=4096 tools/test_immersive_dom.cjs",
+    "test:site": "python3 tools/test_media_cache.py && python3 tools/check_catalog_sources.py && python3 tools/check_immersive_site.py && node --max-old-space-size=4096 tools/test_immersive_dom.cjs",
     "test:deploy": "bash scripts/test_deploy_redirect.sh",
     "test": "pnpm run test:lint && pnpm run test:deploy && pnpm run test:site",
     "preview": "python3 -m http.server 4173 --bind 127.0.0.1 --directory .deploy",
