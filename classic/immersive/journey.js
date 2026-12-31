@@ -6,6 +6,10 @@
     create(works, score) {
       const bySlug = new Map(score.scenes.map(scene => [scene.slug, scene]));
       // El héroe de sesión y las series cambian el orden. Solo los pases de eje consumen turno.
+      // Cuatro pulsos iguales en 1,4 pantallas (antes 5,6), solo en la secuencia completa.
+      const run = ['out-por-los-pelos', 'lily-munster', 'herman-munster', 'eddie-munster', 'abuelo-munster'];
+      const first = works.findIndex(work => work.slug === run[0]);
+      const intact = first > 0 && run.every((slug, i) => works[first + i]?.slug === slug);
       let cursor = 0, nextAxis = 'H';
       const entries = works.map((work, index) => {
         const spec = bySlug.get(work.slug);
@@ -17,9 +21,10 @@
           mode = nextAxis;
           nextAxis = mode === 'H' ? 'V' : 'H';
         }
-        const start = cursor, hold = spec.hold / 100, explore = spec.explore / 100;
+        const quick = intact && index >= first && index < first + run.length - 1;
+        const start = cursor, hold = quick ? 0.05 : spec.hold / 100, explore = spec.explore / 100;
         const transitionStart = start + hold + explore;
-        const duration = score.durations[mode] / 100;
+        const duration = quick ? 0.30 : score.durations[mode] / 100;
         cursor = transitionStart + duration;
         return { index, slug: work.slug, mode, direction: 1, start, hold, explore, transitionStart, duration, end: cursor };
       });

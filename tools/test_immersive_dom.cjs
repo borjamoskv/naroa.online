@@ -1980,7 +1980,9 @@ async function checkBurst(spec, width, limit, skip = false) {
   const modes = { E: 'eyes', H: 'horizontal', V: 'vertical', Z: 'zoom', P: 'puzzle' };
   for (let index = 0; index < works.length; index++) {
     const entry = full.journey.entries[index];
-    assert.equal(entry.hold, index ? .25 : .45, 'Every artwork has the agreed viewing pause');
+    const quick = ['out-por-los-pelos', 'lily-munster', 'herman-munster', 'eddie-munster'].includes(entry.slug);
+    assert.equal(entry.hold, quick ? .05 : index ? .25 : .45, entry.slug);
+    assert.equal(entry.duration, quick ? .30 : cameraScore.durations[entry.mode] / 100, entry.slug);
     if (index) assert.ok(Math.abs(entry.start - full.journey.entries[index - 1].end) < 1e-8, 'Camera sections join with no scroll gap');
     if (index > 0) {
       full.w.scrollTo({ top: (entry.start + entry.hold * .25) * full.w.innerHeight }); await full.flush();
