@@ -2492,7 +2492,7 @@ def build(output, minify=True):
         "Retrato de mascota por encargo, hecho a mano desde fotografía",
         details=[
             (gato_kutxa, "Proceso: fondo e imagen recortada"),
-            (gato_kutxa, "Interior de la caja"),
+            (gato_kutxa, "La caja abierta con un corazón rojo"),
         ],
     )
 
@@ -2541,7 +2541,7 @@ def build(output, minify=True):
          "Marcos, cajas y recortes: lo que acompaña al retrato se monta alrededor de él.",
          [[rp_shot("marian-de-miranda", "Base de collage"), rp_shot("marian-de-miranda", "Montaje digital intermedio"), rp_shot("marian-de-miranda", "Obra final")],
           [rp_shot("rara-avis", "Proceso: el pastel junto a la pluma"), rp_shot("rara-avis", "Proceso: el pastel recortado"), rp_shot("rara-avis", "Ensamblaje completo")],
-          [rp_shot("el-gato-que-es-kutxa", "Proceso: fondo e imagen recortada"), rp_shot("el-gato-que-es-kutxa", "Tapa terminada")]]),
+          [rp_shot("el-gato-que-es-kutxa", "Proceso: fondo e imagen recortada"), rp_shot("el-gato-que-es-kutxa", "El gato negro sobre un cuadrado turquesa")]]),
     ]
     process_shots = [shot for *_, rows in process_steps for row in rows for shot in row]
     rp_images[process_path] = [(process_hero_work, process_hero_ph)] + process_shots
