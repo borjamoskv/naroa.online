@@ -2045,16 +2045,22 @@
         if (!heroImg.getAttribute('src') && heroImg.dataset.src) heroImg.src = fitSrc(heroImg.dataset.src, heroImg);
         heroImg.setAttribute('fetchpriority', 'high');
       }
-      const focal = (innerWidth < 760 ? mobileFocals[heroWork.slug] : focals[heroWork.slug]) || '50% 50%';
-      const lensSrc = heroWork.cover || heroWork.photos[0].src;
-      heroThresholdEl.style.setProperty('--monocle-preview', `url("${VIEW_RE.test(lensSrc) ? lensSrc.replace(VIEW_RE, '-w640.webp') : lensSrc}")`);
+      reflectWork(heroWork);
+    }
+    function reflectWork(work) {
+      const focal = (innerWidth < 760 ? mobileFocals[work.slug] : focals[work.slug]) || '50% 50%';
+      const lensSrc = work.cover || work.photos[0].src;
+      const src = VIEW_RE.test(lensSrc) ? lensSrc.replace(VIEW_RE, '-w640.webp') : lensSrc;
+      heroThresholdEl.style.setProperty('--monocle-preview', `url("${src}")`);
       heroThresholdEl.style.setProperty('--hero-focal', focal);
       const previewEl = $('.hero-monocle-marilyn', heroThresholdEl);
       if (previewEl) {
         previewEl.style.setProperty('background-position', focal);
         previewEl.style.setProperty('transform-origin', focal);
       }
+      return src;
     }
+    let reachedFinale = false;
     const scenes = $$('.art-scene', stage), images = scenes.map(s => $('img', s));
     // Fibra del rasgado (§7c): la capa va fuera de la escena porque `clip-path` recorta también el `filter`
     // del propio elemento. Antes en el DOM que las escenas y con su mismo z-index: la obra que entra queda
@@ -3660,6 +3666,7 @@
         const other = atStart ? nextBtn : prevBtn;
         other.disabled = false; other.focus({ preventScroll: true });
       }
+      if (atEnd) reachedFinale = true;
       prevBtn.disabled = atStart; nextBtn.disabled = atEnd;
       const ouroboros = $('[data-ouroboros]', stage);
       if (ouroboros) ouroboros.hidden = (state.index !== works.length - 1);
@@ -3867,12 +3874,14 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([247, 213, 148, 255]));
 
-      let textureLoaded = false;
+      let textureLoaded = false, textureRequest = 0;
       function loadTexture(url) {
         if (!url || !gl) return;
+        const request = ++textureRequest;
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
+          if (request !== textureRequest) return;
           try {
             gl.bindTexture(gl.TEXTURE_2D, texture);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -4560,6 +4569,14 @@
       const activeSlug = transition && fraction >= .5 ? works[incoming].slug : works[base].slug;
       stage.style.setProperty('--scene-accent', SCENE_ACCENTS[(transition && fraction >= .5 ? incoming : base) % SCENE_ACCENTS.length]);
       if (heroThreshold) {
+        if (reachedFinale && pose.distance < 0.36) {
+          reachedFinale = false;
+          const looked = visitLooked();
+          if (looked.length >= VISIT_MIN_WORKS) {
+            const src = reflectWork(looked[0].work);
+            monocleShader?.loadTexture(src);
+          }
+        }
         const thresholdPlane = $('[data-threshold-plane]', heroThreshold);
         const thresholdWink = $('[data-threshold-wink]', heroThreshold);
         const monoclePortal = $('[data-monocle-portal]', heroThreshold);
