@@ -165,12 +165,12 @@ elif [ "$SKIP_BUILD" = "0" ]; then
   # conserva: llevan la huella de su fuente en el nombre, así que solo se optimiza lo nuevo
   # (antes, unos 25 minutos por build). Las que ya están firmadas con C2PA no se vuelven a firmar.
   MEDIA_CACHE="node_modules/.cache/naroa-media"
+  BUILD_ARGS=(tools/build_immersive_site.py)
   if [ -n "${VERCEL:-}" ] && [ -d "$MEDIA_CACHE" ]; then
-    mkdir -p .deploy/immersive/media
-    cp -R "$MEDIA_CACHE"/. .deploy/immersive/media/
-    log "Caché de imágenes: $(ls "$MEDIA_CACHE" | wc -l | tr -d ' ') variantes reutilizadas"
+    # El build conoce los destinos actuales. Copiar todo publicaría firmas C2PA obsoletas.
+    BUILD_ARGS+=(--media-cache "$MEDIA_CACHE")
   fi
-  $PYTHON_CMD tools/build_immersive_site.py || fail "Compilación del portfolio falló"
+  $PYTHON_CMD "${BUILD_ARGS[@]}" || fail "Compilación del portfolio falló"
   if [ -n "${VERCEL:-}" ]; then
     # Solo vuelve a la caché lo que la compilación cita: lo que dejó de usarse no la hace crecer.
     rm -rf "$MEDIA_CACHE" && mkdir -p "$MEDIA_CACHE"

@@ -259,7 +259,7 @@ OBJECT_NOTE = (
 )
 
 
-def build(output, minify=True):
+def build(output, minify=True, media_cache=None):
     output.mkdir(parents=True, exist_ok=True)
     media = output / "immersive" / "media"
     media.mkdir(parents=True, exist_ok=True)
@@ -2819,6 +2819,10 @@ def build(output, minify=True):
             face = im.transform(FACE_SIZE, Image.Transform.AFFINE, spec, resample=Image.Resampling.BICUBIC).convert("RGBA")
             face.putalpha(Image.new("L", im.size, 255).transform(FACE_SIZE, Image.Transform.AFFINE, spec, resample=Image.Resampling.NEAREST))
             face.save(dest, "WEBP", quality=82, method=6)
+    if media_cache is not None:
+        from media_cache import restore
+        restored = restore(media_cache, [*jobs, *cuts])
+        print(f"Caché de imágenes: {restored} variantes reutilizadas")
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(optimize, jobs.items()))
         list(pool.map(cut, cuts.items()))
@@ -3228,12 +3232,13 @@ def minify_assets(output):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=REPO / ".deploy")
+    parser.add_argument("--media-cache", type=Path, help="Directorio de variantes de una compilación anterior")
     parser.add_argument("--no-minify", action="store_true", help="Deja legibles app.js, soundscape.js y app.css (p. ej. para build_i18n.py extract)")
     parser.add_argument("--ping-indexnow", action="store_true", help="Ping IndexNow endpoints immediately after build")
     parser.add_argument("--indexnow-dry-run", action="store_true", help="Dry-run IndexNow ping without network dispatch")
     args = parser.parse_args()
     dest_output = args.output.resolve()
-    build(dest_output, minify=not args.no_minify)
+    build(dest_output, minify=not args.no_minify, media_cache=args.media_cache)
     if args.ping_indexnow or args.indexnow_dry_run:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from ping_indexnow import submit_indexnow, ENDPOINTS, load_payload
