@@ -219,6 +219,21 @@ dialog{color:#fffdf4;background:#11120f;border:0;padding:0;max-width:none;max-he
 .gallery-page [data-journey-cue]{display:inline-block}
 @media(max-width:760px){.gallery-page [data-journey-cue]{max-width:230px;vertical-align:top}}
 @media(prefers-reduced-motion:reduce){html:not(.motion-opt-in) .gallery-page .art-scene{transform:none!important}}
+.art-makeup>div{position:absolute;aspect-ratio:3/2;background:center/contain no-repeat;transform-origin:50% 0;filter:drop-shadow(1px var(--lift) 1px #200f0cd1) drop-shadow(4px calc(5px + var(--lift)) 6px #24121177)}
+.art-makeup>div::before{content:"";position:absolute;z-index:-1;top:97%;left:25.5%;width:46%;height:62vh;background:linear-gradient(90deg,#49221a,#e5af8a 11%,#733a2f 33%,#ffd1ac 52%,#60352b 86%,#ae7259)}
+.art-makeup>svg{position:absolute;inset:0;width:100%;height:100%}
+.art-makeup image{filter:sepia(1) saturate(3.2) hue-rotate(323deg) brightness(.93)}
+.art-mica{width:100%;height:100%}
+.art-mica,.art-makeup,.art-chalk{position:absolute;inset:0;z-index:3;visibility:hidden;pointer-events:none;overflow:hidden}
+.art-chalk>div,.art-chalk>svg{position:absolute;inset:0;width:100%;height:100%}
+.art-chalk>div{background:center/cover;opacity:.94}
+/* El relieve de las hebras sigue el grano de la propia foto. */
+.art-makeup>div::after{content:"";position:absolute;inset:0;background:inherit;mix-blend-mode:soft-light;filter:contrast(1.6);opacity:.54;mask-image:linear-gradient(black 15%,transparent 78%)}
+.art-chalk{--powder-ink:#11161d;--haze:#13192385}
+.art-makeup{--powder-ink:#3a160d;--haze:#49211591}
+:is(.art-makeup,.art-chalk)>svg>g{filter:drop-shadow(5px 10px 6px var(--haze))}
+:is(.art-makeup,.art-chalk) .grain-shadow{stroke:var(--powder-ink);stroke-linecap:round;stroke-width:2;opacity:.62;filter:blur(.85px)}
+:is(.art-makeup,.art-chalk)>svg>path:not(.grain-shadow){filter:drop-shadow(.45px .85px .45px var(--haze))}
 .art-tear{position:absolute;inset:0;z-index:2;visibility:hidden;pointer-events:none}
 .art-tear-strands{filter:drop-shadow(.7px 1.15px .65px rgb(52 30 16 / .76))}
 /* La sombra sigue el contorno transparente de cada material, incluidos los huecos del hilo. */
@@ -237,7 +252,7 @@ dialog{color:#fffdf4;background:#11120f;border:0;padding:0;max-width:none;max-he
   filter:drop-shadow(0 1px 2px rgb(23 12 6 / .78))
          drop-shadow(clamp(2px,.55vmin,6px) clamp(6px,1.55vmin,17px) clamp(5px,1.25vmin,14px) rgb(35 17 7 / .54));
 }
-@media(prefers-reduced-motion:reduce){html:not(.motion-explicit) :is(.art-material-seam,.art-boughs,.art-tear){display:none}}
+@media(prefers-reduced-motion:reduce){html:not(.motion-explicit) :is(.art-material-seam,.art-boughs,.art-tear,.art-chalk,.art-makeup,.art-mica){display:none}}
 .art-tear i{position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22%3E%3Cfilter id=%22f%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.9 .35%22 numOctaves=%222%22 seed=%223%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 .42 0 0 0 0 .36 0 0 0 0 .26 0 0 0 .45 -.12%22/%3E%3C/filter%3E%3Crect width=%22160%22 height=%22160%22 filter=%22url(%23f)%22/%3E%3C/svg%3E"),#f2e9d5}
 
 /* A visitor can choose motion for this gallery independently of the system. */

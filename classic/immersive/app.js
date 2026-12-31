@@ -3997,6 +3997,7 @@
       return edgeJag.get(slug);
     }
     function materialOf(work) {
+      if (work?.mineralFinish) return 'mica';
       const text = `${work?.technique || ''} ${work?.support || ''}`.toLowerCase();
       if (/mica|brillantina|dorad|kintsugi/.test(text)) return 'mica';
       return ({ pizarra: 'chalk', caracterizacion: 'smear', objetos: 'object', collage: 'paper' })[work?.category] || '';
@@ -4227,6 +4228,287 @@
       }
       pulp.strands.forEach((path,i) => path.setAttribute('d',paths[i]));
     }
+    // El borrador descubre la piedra. El avance del gesto es también el reloj
+    // del polvo: al invertir el scroll cada grano vuelve a su punto de partida.
+    // Una sola sombra para las motas grandes. La distancia al fondo crece
+    // al soltarse y vuelve a cero al caer. La nube proyecta su propia penumbra.
+    function powderLayers(svg) {
+      const mist = document.createElementNS(seam.namespaceURI,'g');
+      const shadow = document.createElementNS(seam.namespaceURI,'path');
+      shadow.setAttribute('class','grain-shadow');
+      svg.append(mist,shadow);
+      return { mist, shadow };
+    }
+    function grainShadow(x,y,age,mass,scale) {
+      const lift = scale*(1+Math.sin(age*Math.PI)*(3+mass*6));
+      return 'M'+(x+lift*.48).toFixed(1)+' '+(y+lift).toFixed(1)+'l.4 '+(mass*1.6).toFixed(1);
+    }
+    const chalk = document.createElement('div');
+    chalk.className = 'art-chalk';
+    chalk.setAttribute('aria-hidden','true');
+    const slate = document.createElement('div'), dust = document.createElementNS(seam.namespaceURI,'svg');
+    chalk.append(slate,dust);
+    seam.before(chalk);
+    const chalkDepth = powderLayers(dust);
+    let clouds, grains;
+    function prepareChalk() {
+      if (clouds) return;
+      slate.style.backgroundImage = 'url("/assets/pizarra-v1.webp")';
+      clouds = Array.from({length: 16}, () => {
+        const puff = texture('/assets/polvo-tiza-v1.webp');
+        puff.setAttribute('width',1);
+        puff.setAttribute('height',1);
+        puff.setAttribute('x',-.5);
+        puff.setAttribute('y',-.5);
+        chalkDepth.mist.append(puff);
+        return puff;
+      });
+      grains = [.65,1.1,1.85].map((width,i) => {
+        const path = document.createElementNS(seam.namespaceURI,'path');
+        path.setAttribute('stroke','#fffdf5');
+        path.setAttribute('stroke-linecap','round');
+        path.setAttribute('stroke-width',width);
+        path.setAttribute('opacity',.56+i*.16);
+        dust.append(path);
+        return path;
+      });
+    }
+    function eraseChalk(work, mode, direction, fraction) {
+      const zoom = mode === 'Z', horizontal = mode === 'H';
+      const p = zoom ? smooth((fraction-.30)/.42) : smooth(fraction);
+      if (p <= .001 || p >= .999) return;
+      prepareChalk();
+      const w = geometry.width, h = geometry.height, cx = w*.5, cy = h*.46;
+      const scale = Math.min(1.25,Math.max(.66,Math.min(w,h)/720));
+      const size = zoom ? Math.hypot(cx,h-cy)/.78 : horizontal ? w : h;
+      const extent = size*(zoom ? p*.96 : 1-p);
+      const band = scale*118, dir = !horizontal ? 'to bottom' : direction>0 ? 'to right' : 'to left';
+      const mask = zoom ? `radial-gradient(circle at ${cx}px ${cy}px` : `linear-gradient(${dir}`;
+      slate.style.maskImage = `${mask},transparent ${extent-band}px,#000 ${extent-band*.22}px,#000 ${extent+band*.22}px,transparent ${extent+band}px)`;
+      chalk.style.opacity = (smooth(p/.25)*smooth((1-p)/.31)).toFixed(3);
+      chalk.style.visibility = 'visible';
+      const seed = jaggedEdge(work.slug);
+      const paths = ['','',''];
+      const count = w<600 ? 220 : 380;
+      let cast = '';
+      for (let i=0; i<count; i++) {
+        const puff = i<clouds.length;
+        const u = (i*.618034+seed[1])%1, a = u*2*Math.PI;
+        const mass = seed[i%33], drift = seed[(i*7+5)%33]-.5;
+        const age = (p*(3.3+mass)+seed[(i*5+4)%33]+i*.173)%1;
+        const fade = Math.sin(Math.PI*age);
+        // Las motas salen del frente de borrado y caen con aceleración.
+        const lag = age*scale*(22+mass*58);
+        const d = extent+(zoom ? -lag : lag)+drift*scale*53;
+        let x = zoom ? cx+Math.cos(a)*d : horizontal ? (direction>0 ? d : w-d) : u*w;
+        let y = zoom ? cy+Math.sin(a)*d : horizontal ? u*h : d;
+        x += scale*age*(drift*78+9*Math.sin(a+age*4));
+        y += scale*(age*age*(puff ? 34 : 24+mass*95)-age*31);
+        if (puff) {
+          const radius = scale*(96+mass*122)*(1+age*.64);
+          clouds[i].setAttribute('transform',`translate(${x} ${y}) rotate(${drift*130+age*25}) scale(${radius})`);
+          clouds[i].setAttribute('opacity',(.56*fade).toFixed(3));
+        } else if (fade>.08) {
+          if (mass>.52) cast += grainShadow(x,y,age,mass,scale);
+          const group = mass>.87 ? 2 : mass>.52 ? 1 : 0;
+          paths[group] += 'M'+x.toFixed(1)+' '+y.toFixed(1)+'l'+(drift*fade).toFixed(1)+' '+(fade*mass*1.6).toFixed(1);
+        }
+      }
+      chalkDepth.shadow.setAttribute('d',cast);
+      grains.forEach((path,i) => path.setAttribute('d',paths[i]));
+    }
+    const makeup = document.createElement('div');
+    makeup.className = 'art-makeup';
+    makeup.setAttribute('aria-hidden','true');
+    const brush = document.createElement('div');
+    const pigment = document.createElementNS(seam.namespaceURI,'svg');
+    makeup.append(brush,pigment);
+    seam.before(makeup);
+    const blushDepth = powderLayers(pigment);
+    let powder, flecks;
+    function prepareBrush() {
+      if (powder) return;
+      brush.style.backgroundImage = 'url("/assets/brocha-v1.webp")';
+      powder = Array.from({length: 8}, () => {
+        const puff = texture('/assets/polvo-tiza-v1.webp');
+        for (const axis of ['x','y']) puff.setAttribute(axis,-.5);
+        for (const axis of ['width','height']) puff.setAttribute(axis,1);
+        blushDepth.mist.append(puff);
+        return puff;
+      });
+      flecks = ['#ffc594','#df7756','#fff0d6'].map((color,i) => {
+        const path = document.createElementNS(seam.namespaceURI,'path');
+        path.setAttribute('stroke',color);
+        path.setAttribute('stroke-linecap','round');
+        path.setAttribute('stroke-width',1+i*.48);
+        pigment.append(path);
+        return path;
+      });
+    }
+    function sweepBrush(work,mode,direction,fraction) {
+      const zoom = mode === 'Z', vertical = mode === 'V';
+      const p = zoom ? smooth((fraction-.27)/.49) : smooth(fraction);
+      if (p<=0 || p>=1) return;
+      const w = geometry.width, h = geometry.height;
+      const size = Math.min(w*.62,h*.54,540);
+      const dir = vertical || zoom ? 1 : direction;
+      const pressure = Math.sin(Math.PI*p);
+      const x = w*(dir>0 ? 1-p : p);
+      const y = h*(vertical ? 1-p : .61-.21*pressure);
+      const tilt = dir*(13+17*pressure);
+      makeup.style.visibility = 'visible';
+      makeup.style.opacity = (smooth(p/.14)*smooth((1-p)/.18)).toFixed(3);
+      // La sombra se recoge contra los pelos al presionar.
+      const lift = (1.3+6*(1-pressure))*Math.min(1.2,size/340);
+      brush.style.setProperty('--lift',lift.toFixed(2)+'px');
+      brush.style.width = size+'px';
+      brush.style.transform = `translate(${x}px,${y}px) translateX(-50%) rotate(${-tilt}deg) scale(${.92+.16*pressure},${1-.14*pressure})`;
+      // Cada mota nace en el arco de las cerdas. La deriva sigue el sentido de la pasada.
+      const seed = jaggedEdge(work.slug), paths = ['','',''];
+      const angle = tilt*Math.PI/180;
+      let cast = '';
+      for (let i=0; i<(w<600 ? 155 : 280); i++) {
+        const puff = i<powder.length;
+        const u = (i*.618034+seed[2])%1-.5;
+        const mass = seed[i%33], drift = seed[(7*i+3)%33]-.5;
+        const age = (p*(puff ? 1.65 : 3+mass)+i*.371+seed[8])%1;
+        const opacity = Math.sin(Math.PI*age);
+        const dx = u*.91, dy = .035+u*u*.82;
+        const px = x+size*(dx*Math.cos(angle)+dy*Math.sin(angle)+age*(dir*.31+drift*.85));
+        const py = y+size*(dy*Math.cos(angle)-dx*Math.sin(angle)-age*(.28+mass*.53)+age*age*(puff ? .05 : mass*.59));
+        if (puff) {
+          powder[i].setAttribute('transform',`translate(${px} ${py}) rotate(${u*270}) scale(${size*(.35+.68*age)})`);
+          powder[i].setAttribute('opacity',(.72*opacity).toFixed(3));
+        } else if (opacity>.12) {
+          if (mass>.52) cast += grainShadow(px,py,age,mass,Math.min(1.25,size/350));
+          paths[mass>.84 ? 2 : mass>.52 ? 1 : 0] += 'M'+px.toFixed(1)+' '+py.toFixed(1)+'l'+(drift*opacity).toFixed(1)+' '+(mass*opacity).toFixed(1);
+        }
+      }
+      blushDepth.shadow.setAttribute('d',cast);
+      flecks.forEach((path,i) => path.setAttribute('d',paths[i]));
+    }
+    // Escamas deterministas en coordenadas de pantalla. El mismo scroll devuelve
+    // cada faceta a su inclinación anterior, incluso al invertir la pasada.
+    const mica = document.createElement('canvas');
+    mica.className = 'art-mica';
+    mica.setAttribute('aria-hidden','true');
+    seam.before(mica);
+    let mineral, flakes, mineralKey;
+    function scatterMica(work,mode,direction,fraction) {
+      const zoom = mode === 'Z', horizontal = mode === 'H';
+      const p = zoom ? smooth((fraction-.27)/.49) : smooth(fraction);
+      if (p<=0 || p>=1) return;
+      const w = geometry.width, h = geometry.height;
+      if (!w || !h) return;
+      const ratio = Math.min(window.devicePixelRatio || 1,2,Math.sqrt(3600000/(w*h)));
+      const width = Math.round(w*ratio), height = Math.round(h*ratio);
+      if (mica.width!==width || mica.height!==height) {
+        mica.width = width;
+        mica.height = height;
+      }
+      mineral ||= mica.getContext('2d');
+      if (!mineral) return;
+      const ctx = mineral, key = work.slug+':'+(w<600);
+      if (mineralKey!==key) {
+        mineralKey = key;
+        const seed = jaggedEdge(work.slug);
+        let state = 1+Math.floor(seed[0]*1e6+seed[1]*1e8);
+        const random = () => ((state = (Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+        const text = work.mineralFinish?.join(' ') || work.technique || '';
+        const silver = /platead/i.test(text), glitter = /brillantina/i.test(text);
+        flakes = Array.from({length:w<600 ? 210 : 410}, () => {
+          const cut = glitter && random()<.72;
+          const size = .65+Math.pow(random(),3)*(cut ? 3.1 : 7.5);
+          const shape = new Path2D(), sides = cut ? 6 : 5+Math.floor(random()*4);
+          for (let j=0;j<sides;j++) {
+            const a = j*2*Math.PI/sides, r = cut ? 1 : .65+random()*.48;
+            shape.lineTo(r*Math.cos(a),r*Math.sin(a));
+          }
+          shape.closePath();
+          return {shape,size,cut,u:random(),birth:random(),speed:1.6+random()*1.7,
+            drift:random()-.5,spin:random()*6.28,tilt:random()*6.28,
+            cool:silver ? random()<.84 : !/dorad/i.test(text) && random()<.35};
+        });
+      }
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+      ctx.clearRect(0,0,w,h);
+      const scale = Math.min(1.25,Math.max(.7,Math.min(w,h)/720));
+      const radius = Math.hypot(w*.5,h*.54)*p, sign = direction>0 ? 1 : -1;
+      mica.style.visibility = 'visible';
+      mica.style.opacity = (smooth(p/.2)*smooth((1-p)/.25)).toFixed(3);
+      // Primero las sombras, para que ninguna tape otra escama en vuelo.
+      for (const f of flakes) {
+        const age = (p*f.speed+f.birth)%1, lift = Math.sin(Math.PI*age);
+        const a = f.u*2*Math.PI, d = (f.drift*42-age*(60+f.speed*47))*scale;
+        f.x = zoom ? w*.5+Math.cos(a)*(radius+d) : horizontal ? w*(sign>0 ? 1-p : p)-sign*d : w*f.u;
+        f.y = zoom ? h*.46+Math.sin(a)*(radius+d) : horizontal ? h*f.u : h*(1-p)-d;
+        f.x += scale*age*(f.drift*216+17*Math.sin(a+age*5));
+        f.y += scale*age*(age*(66+f.size*14)-68);
+        f.alpha = Math.min(1,lift*2.7);
+        f.r = f.size*scale;
+        f.angle = f.spin+age*(f.drift*8+2);
+        f.face = Math.cos(f.tilt+age*(5+f.speed));
+        f.depth = Math.max(.09,Math.abs(f.face))*(f.cut ? 1 : .74);
+        const offset = scale*(1+lift*(4+f.size*1.35));
+        ctx.save();
+        ctx.translate(f.x+offset*.52,f.y+offset);
+        ctx.rotate(f.angle);
+        ctx.scale(f.r+.6,f.r*f.depth+.6);
+        ctx.globalAlpha = f.alpha*(.55-.28*lift);
+        ctx.fillStyle = '#21150e';
+        if (f.size>2) {
+          const penumbra = ctx.createRadialGradient(0,0,.24,0,0,1.48);
+          penumbra.addColorStop(0,'#21150e');
+          penumbra.addColorStop(1,'#21150e00');
+          ctx.fillStyle = penumbra;
+          ctx.fillRect(-1.5,-1.5,3,3);
+        } else ctx.fill(f.shape);
+        ctx.restore();
+      }
+      for (const f of flakes) {
+        // La cara refleja la luz rasante en un intervalo corto del giro.
+        const light = Math.pow(Math.abs(f.face),18);
+        ctx.save();
+        ctx.translate(f.x,f.y);
+        ctx.rotate(f.angle);
+        ctx.globalAlpha = f.alpha;
+        if (light>.56 && f.size>2) {
+          const r = f.r*4.5;
+          const glow = ctx.createRadialGradient(0,0,0,0,0,r);
+          glow.addColorStop(0,'#fffef9');
+          glow.addColorStop(.28,f.cool ? '#dff6ffad' : '#ffdd86bd');
+          glow.addColorStop(1,'#ffecaf00');
+          ctx.globalAlpha *= (light-.56)/.44;
+          ctx.fillStyle = glow;
+          ctx.fillRect(-r,-r,2*r,2*r);
+          ctx.fillStyle = '#fffdf1';
+          ctx.fillRect(-r*.8,-.4,r*1.6,.8);
+          ctx.globalAlpha = f.alpha;
+        }
+        ctx.scale(f.r,f.r*f.depth);
+        const shade = Math.round(30+26*Math.abs(f.face)+43*light);
+        ctx.fillStyle = f.cool ? `hsl(205,24%,${shade}%)` : `hsl(40,81%,${shade}%)`;
+        if (f.size>2.5) {
+          const metal = ctx.createLinearGradient(-.7,-.8,.7,.8);
+          metal.addColorStop(0,ctx.fillStyle);
+          metal.addColorStop(.38,f.cool ? '#f6ffff' : '#fff1b7');
+          metal.addColorStop(.5,ctx.fillStyle);
+          metal.addColorStop(1,f.cool ? '#3d4857' : '#75471d');
+          ctx.fillStyle = metal;
+        }
+        ctx.fill(f.shape);
+        if (f.size>1.6) {
+          ctx.clip(f.shape);
+          ctx.fillStyle = f.face>0 ? '#fffbe38a' : '#38211169';
+          ctx.fillRect(-1.2,-1.2,2.4,.94);
+          ctx.strokeStyle = '#fff9dfcf';
+          ctx.lineWidth = .85/f.r;
+          ctx.stroke(f.shape);
+          if (!f.cut) ctx.fillRect(-1,.21,2,.09);
+        }
+        ctx.restore();
+      }
+    }
     function materialEdge(scene, image, work, mode, direction, fraction, outgoingScene) {
       const kind = materialOf(work); if (!kind) return;
       const k = 1 - smooth(fraction), pulse = Math.sin(fraction * Math.PI);
@@ -4281,7 +4563,7 @@
         const o = (16 * pulse).toFixed(1), v = side === 'top' ? `0 -${o}px` : side === 'left' ? `-${o}px 0` : `${o}px 0`;
         scene.style.filter = `drop-shadow(${v} ${(34 * pulse).toFixed(1)}px rgba(0,0,0,.58))`;
       } else if (kind === 'mica') {
-        image.style.filter = `brightness(${(1 + 0.32 * pulse).toFixed(3)}) saturate(${(1 + 0.45 * pulse).toFixed(3)})`;
+        image.style.filter = `brightness(${(1 + 0.09 * pulse).toFixed(3)}) saturate(${(1 + 0.13 * pulse).toFixed(3)})`;
         scene.style.filter = `drop-shadow(0 0 ${(14 * pulse).toFixed(1)}px rgba(247,213,148,.75))`;
       } else if (kind === 'smear') {
         image.style.filter = `blur(${(3.4 * k).toFixed(2)}px) contrast(${(1 + 0.1 * pulse).toFixed(3)})`;
@@ -4374,6 +4656,21 @@
       if (!still && works[base]?.slug === 'geisha') prepareBoughs();
       // Sin las dos pupilas a la vista no hay corte de ojos: ese paso se hace con el zoom genérico.
       const mode = lateral ? 'H' : entry.mode === 'E' && !(eyeInFrame(base) && eyeInFrame(incoming)) ? 'Z' : entry.mode;
+      if (mica.style.visibility !== 'hidden') mica.style.visibility = 'hidden';
+      if (transition && incoming !== base && ['H','V','Z'].includes(mode) &&
+          materialOf(works[incoming]) === 'mica' && works[incoming].slug !== 'lagrimas-de-oro') {
+        scatterMica(works[incoming],mode,entry.direction,fraction);
+      }
+      if (makeup.style.visibility !== 'hidden') makeup.style.visibility = 'hidden';
+      if (!still && incoming !== base && ['H','V','Z'].includes(mode) && materialOf(works[incoming]) === 'smear') {
+        prepareBrush();
+        if (transition) sweepBrush(works[incoming], mode, entry.direction, fraction);
+      }
+      if (chalk.style.visibility !== 'hidden') chalk.style.visibility = 'hidden';
+      if (!still && incoming !== base && ['H','V','Z'].includes(mode) && materialOf(works[incoming]) === 'chalk') {
+        prepareChalk();
+        if (transition) eraseChalk(works[incoming], mode, entry.direction, fraction);
+      }
       const progress = smooth(fraction), eyeMatch = transition && mode === 'E';
       stage.dataset.transition = still ? 'still' : phase === 'explore' ? 'explore' : !travelling ? 'hold' : ({ E: 'eyes', H: 'horizontal', V: 'vertical', Z: 'zoom', P: 'puzzle' })[mode];
       stage.dataset.journeyPhase = phase;

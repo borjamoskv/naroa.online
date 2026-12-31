@@ -793,6 +793,42 @@ async function checkBurst(spec, width, limit, skip = false) {
   assert.equal(seam.dataset.relief, 'rings');
   assert.equal(seam.style.visibility, 'visible');
   assert.ok(seam.querySelector('image[href="/assets/anillos-v1.webp"]'));
+  const makeup = materials.find('.art-makeup');
+  const pigment = () => [...makeup.querySelectorAll('path')].map(path => path.getAttribute('d'));
+  for (const slug of ['marian-de-miranda','my-tiny-face','aaron','pajarraca-azul','flying-dragon','jose-manuel-ezquerra']) {
+    const from = materials.journey.entries.find(e => e.slug === slug).index;
+    materials.scroll(from + .5); await materials.flush();
+    assert.equal(makeup.style.visibility, 'visible', slug);
+    const dust = pigment();
+    assert.equal(dust.length, 4);
+    assert.ok(dust[0].startsWith('M'), 'Las motas proyectan sombra');
+    assert.ok(dust.every(d => d && !/NaN|Infinity/.test(d)));
+    materials.scroll(from + .54); await materials.flush();
+    assert.notDeepEqual(pigment(), dust);
+    assert.notEqual(pigment()[0], dust[0], 'La sombra se desplaza con el polvo');
+    materials.scroll(from + 1); await materials.flush();
+    assert.equal(makeup.style.visibility, 'hidden');
+    materials.scroll(from + .5); await materials.flush();
+    assert.deepEqual(pigment(), dust, 'El pigmento vuelve a la brocha al retroceder');
+  }
+  const chalk = materials.find('.art-chalk');
+  const grains = () => [...chalk.querySelectorAll('path')].map(path => path.getAttribute('d'));
+  for (const slug of ['entre-tantas-flores-de-dia', 'hugo-box', 'amor-en-conserva', 'el-gran-dakari']) {
+    const from = materials.journey.entries.find(e => e.slug === slug).index;
+    materials.scroll(from + .47); await materials.flush();
+    assert.equal(chalk.style.visibility, 'visible', slug);
+    const dust = grains();
+    assert.equal(dust.length, 4);
+    assert.ok(dust[0].startsWith('M'), 'Las motas proyectan sombra');
+    assert.ok(dust.every(d => d && !/NaN|Infinity/.test(d)));
+    materials.scroll(from + .5); await materials.flush();
+    assert.notDeepEqual(grains(), dust);
+    assert.notEqual(grains()[0], dust[0], 'La sombra se desplaza con el polvo');
+    materials.scroll(from + 1); await materials.flush();
+    assert.equal(chalk.style.visibility, 'hidden');
+    materials.scroll(from + .47); await materials.flush();
+    assert.deepEqual(grains(), dust, 'El polvo sigue el recorrido al retroceder');
+  }
   const paper = materials.find('.art-tear');
   const strands = () => [...paper.querySelectorAll('path')].map(path => path.getAttribute('d'));
   for (const slug of ['el-gato-que-es-kutxa', 'red-red-wine']) {

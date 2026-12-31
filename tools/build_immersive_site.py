@@ -394,6 +394,10 @@ def build(output, minify=True, media_cache=None):
     # El soporte manda sobre los adornos. Se decide antes de traducir técnica y materiales.
     for work in projects:
         support = work.get("support") or ""
+        finish = (work.get("technique") or "") + " " + support
+        if re.search(r"mica|brillantina|dorad|kintsugi", finish, re.I):
+            work["mineralFinish"] = [token for token in ("mica", "brillantina", "dorad", "platead", "kintsugi")
+                                     if token in finish.lower()]
         fabric = " ".join(work.get(k) or "" for k in ("technique", "support", "materials"))
         if re.search(r"\b(madera|fresno|pino|bambú)\b", support, re.I):
             work["edgeMaterial"] = "wood"
@@ -801,7 +805,7 @@ def build(output, minify=True, media_cache=None):
     write(output / catalog_path.lstrip("/"), encoded)
 
     (output / "assets").mkdir(parents=True, exist_ok=True)
-    for texture in ("rama-kintsugi-v1.webp", "puntada-v1.webp", "veta-v1.webp", "anillos-v1.webp", "fibra-papel-v1.webp"):
+    for texture in ("rama-kintsugi-v1.webp", "puntada-v1.webp", "veta-v1.webp", "anillos-v1.webp", "fibra-papel-v1.webp", "pizarra-v1.webp", "polvo-tiza-v1.webp", "brocha-v1.webp"):
         shutil.copy2(SOURCE / "assets" / texture, output / "assets")
     for icon_name in ("naroa-icon-180-v1.png", "naroa-icon-64-v1.png", "naroa-icon-32-v1.png"):
         icon_src = SOURCE / "assets" / icon_name
