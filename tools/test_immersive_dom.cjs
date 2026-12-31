@@ -634,6 +634,43 @@ async function checkBurst(spec, width, limit, skip = false) {
   series.click('[data-open-menu]'); await series.flush();
   assert.equal(series.find('[data-menu-item][aria-current]').getAttribute('href'), '/obra/', 'Inside the Vaivenes series the menu marks Obras as current');
   series.dom.window.close();
+  // The return reflection uses only time spent looking during this visit.
+  {
+    let now = 0, tick;
+    const tour = create('/', false, undefined, null, null, false, null, {
+      beforeScripts(w) {
+        Object.defineProperty(w.document, 'hidden', { value: false, configurable: true });
+        w.performance.now = () => now;
+        const interval = w.setInterval.bind(w);
+        w.setInterval = (fn, delay, ...args) => {
+          if (delay === 500 && !tick) { tick = fn; return 0; }
+          return interval(fn, delay, ...args);
+        };
+      }
+    });
+    await tour.flush();
+    const reflection = () => tour.find('[data-hero-threshold]').style.getPropertyValue('--monocle-preview');
+    const original = reflection(), first = tour.find('[data-scene="0"]').dataset.work;
+    const go = async index => { tour.scroll(index); await tour.flush(); };
+    const last = tour.journey.entries.length - 1;
+    await go(last); await go(0);
+    assert.equal(reflection(), original, 'A brief visit leaves the original reflection intact');
+    let favourite;
+    for (const index of [1, 2, 3]) {
+      await go(index);
+      if (index === 2) favourite = tour.find('.art-scene.is-current').dataset.work;
+      for (let n = 0; n < (index === 2 ? 12 : 8); n++) { now += 500; tick(); }
+    }
+    await go(0);
+    assert.equal(reflection(), original, 'Returning early preserves the first reflection');
+    await go(last); await go(0);
+    const work = tour.w.NAROA_CATALOG.projects.find(item => item.slug === favourite);
+    const src = (work.cover || work.photos[0].src).replace(/-view\.webp$/, '-w640.webp');
+    assert.ok(reflection().includes(src), 'The monocle reflects the longest viewed work after the finale');
+    assert.equal(tour.find('[data-scene="0"]').dataset.work, first);
+    tour.w.close();
+  }
+
   const reduced = create('/', true); await reduced.flush();
   assert.equal(reduced.find('[data-hero-threshold]').style.visibility, 'visible', 'Without motion effects the artist portrait still welcomes the visitor');
   assert.equal(reduced.find('[data-threshold-plane]').style.transform, 'scale(1.0000)', 'The still portrait never zooms');
