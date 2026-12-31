@@ -5,24 +5,23 @@
   window.NAROA_JOURNEY = {
     create(works, score) {
       const bySlug = new Map(score.scenes.map(scene => [scene.slug, scene]));
-      let cursor = 0, direction = -1, horizontal = false;
+      // El héroe de sesión y las series cambian el orden. Solo los pases de eje consumen turno.
+      let cursor = 0, nextAxis = 'H';
       const entries = works.map((work, index) => {
         const spec = bySlug.get(work.slug);
         if (!spec) throw Error('Missing camera score: ' + work.slug);
         let mode = index === works.length - 1 ? 'F' : spec.mode;
         if (mode === 'E' && spec.target !== works[index + 1]?.slug) mode = 'Z';
         if (mode === 'F' && index < works.length - 1) mode = 'V';
-        if (spec.direction !== undefined) {
-          direction = spec.direction;
-        } else if (mode === 'H' && !horizontal) {
-          direction *= -1;
+        if (mode === 'H' || mode === 'V') {
+          mode = nextAxis;
+          nextAxis = mode === 'H' ? 'V' : 'H';
         }
-        horizontal = mode === 'H';
         const start = cursor, hold = spec.hold / 100, explore = spec.explore / 100;
         const transitionStart = start + hold + explore;
         const duration = score.durations[mode] / 100;
         cursor = transitionStart + duration;
-        return { index, slug: work.slug, mode, direction, start, hold, explore, transitionStart, duration, end: cursor };
+        return { index, slug: work.slug, mode, direction: 1, start, hold, explore, transitionStart, duration, end: cursor };
       });
       function read(distance) {
         const unit = clamp(distance, 0, cursor);
