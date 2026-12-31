@@ -747,6 +747,78 @@ async function checkBurst(spec, width, limit, skip = false) {
   effectsUI.click('[data-effects]'); await effectsUI.flush();
   assert.equal(effectsUI.w.localStorage.getItem('naroa-effects'), 'on');
   effectsUI.dom.window.close();
+  const materials = create('/obra/geisha/');
+  await materials.flush();
+  const seam = materials.find('.art-material-seam');
+  assert.equal(seam.getAttribute('aria-hidden'), 'true');
+  const boughs = materials.find('.art-boughs');
+  const geisha = materials.journey.entries.find(e => e.slug === 'geisha').index;
+  const poses = () => [...boughs.children].map(node => node.getAttribute('transform'));
+  materials.scroll(geisha + .46); await materials.flush();
+  assert.equal(boughs.style.visibility, 'visible');
+  assert.equal(seam.style.visibility, 'hidden');
+  const branches = poses();
+  assert.equal(branches.length, 2);
+  assert.notEqual(branches[0], branches[1]);
+  for (const node of boughs.children) {
+    assert.equal(node.getAttribute('href'), '/assets/rama-kintsugi-v1.webp');
+    assert.doesNotMatch(node.getAttribute('transform'), /NaN|Infinity/);
+  }
+  materials.scroll(geisha + 1); await materials.flush();
+  assert.equal(boughs.style.visibility, 'hidden');
+  materials.scroll(geisha + .46); await materials.flush();
+  assert.deepEqual(poses(), branches);
+  for (const [slug, texture] of [
+    ['13n', 'veta'], ['el-gato-que-es-kutxa', 'puntada'], ['amy-rocks', 'puntada']
+  ]) {
+    const from = materials.journey.entries.find(e => e.slug === slug).index;
+    materials.scroll(from + .5); await materials.flush();
+    assert.equal(seam.style.visibility, 'visible', slug);
+    assert.equal(seam.dataset.relief, texture === 'veta' ? 'wood' : 'thread', slug);
+    const paths = () => [...seam.querySelectorAll('image')].filter(n => n.style.display !== 'none').map(n => {
+      assert.equal(n.getAttribute('href'), '/assets/' + texture + '-v1.webp');
+      return n.getAttribute('transform');
+    });
+    const relief = paths();
+    assert.ok(relief.every(d => d && !/NaN|Infinity/.test(d)), slug);
+    if (texture === 'veta') assert.equal(relief.length, 1);
+    else assert.ok(new Set(relief).size > 1, 'Varias puntadas orientadas sobre el contorno');
+    materials.scroll(from + 1); await materials.flush();
+    assert.equal(seam.style.visibility, 'hidden', slug);
+    materials.scroll(from + .5); await materials.flush();
+    assert.deepEqual(paths(), relief, 'El mismo gesto reconstruye el mismo borde');
+  }
+  const woodZoom = materials.journey.entries.find(e => e.slug === 'mario-moreno').index;
+  materials.scroll(woodZoom + .5); await materials.flush();
+  assert.equal(seam.dataset.relief, 'rings');
+  assert.equal(seam.style.visibility, 'visible');
+  assert.ok(seam.querySelector('image[href="/assets/anillos-v1.webp"]'));
+  const paper = materials.find('.art-tear');
+  const strands = () => [...paper.querySelectorAll('path')].map(path => path.getAttribute('d'));
+  for (const slug of ['el-gato-que-es-kutxa', 'red-red-wine']) {
+    const from = materials.journey.entries.find(e => e.slug === slug).index;
+    materials.scroll(from + .5); await materials.flush();
+    assert.equal(paper.style.visibility, 'visible', slug);
+    const shadow = paper.style.filter;
+    assert.equal(shadow.match(/drop-shadow/g)?.length, 2, 'Contacto y proyección del papel');
+    assert.ok(paper.querySelector('image[href="/assets/fibra-papel-v1.webp"]'));
+    const fibers = strands();
+    assert.equal(fibers.length, 3);
+    assert.ok(fibers.every(d => d.includes('C') && !/NaN|Infinity/.test(d)));
+    materials.scroll(from + .54); await materials.flush();
+    assert.notDeepEqual(strands(), fibers);
+    materials.scroll(from + .84); await materials.flush();
+    assert.notEqual(paper.style.filter, shadow, 'La sombra se recoge al llegar');
+    materials.scroll(from + 1); await materials.flush();
+    assert.equal(paper.style.visibility, 'hidden');
+    materials.scroll(from + .5); await materials.flush();
+    assert.deepEqual(strands(), fibers, 'Las hebras se reúnen al retroceder');
+    assert.equal(paper.style.filter, shadow);
+  }
+  materials.click('[data-effects]'); await materials.flush();
+  assert.equal(paper.style.visibility, 'hidden');
+  assert.equal(seam.style.visibility, 'hidden');
+  materials.dom.window.close();
   const savedEffects = create('/obra/custom-jaio/', true, { width: 390, height: 844 }, null, 'on'); await savedEffects.flush();
   assert.equal(savedEffects.find('[data-effects]').textContent, 'Pausar efectos');
   savedEffects.scroll(20.5); await savedEffects.flush();
@@ -1935,6 +2007,12 @@ async function checkBurst(spec, width, limit, skip = false) {
       assert.match(outgoing.style.transform, /^translate3d\(0px, ?0px, ?0(px)?\)$/, 'The tin peels in place instead of sliding away');
       assert.match(incomingScene.style.transform, /^translate3d\(0px, ?0px, ?0(px)?\)$/, 'The next work waits underneath the peeling tin');
       assert.match(outgoing.style.clipPath, /^inset\(0(px)? 0(px)? [\d.]+% 0(px)?/, 'The tin is cut away from the bottom');
+    } else if (['beatriz-de-pandora','13n','olinga-a-la-naranja','la-pensadora','geisha','la-famiglia'].includes(entry.slug)) {
+      const current = full.find(`[data-scene="${index}"]`), next = full.find(`[data-scene="${index + 1}"]`);
+      assert.equal(current.style.transform, 'none', entry.slug);
+      assert.equal(next.style.transform, 'none', entry.slug);
+      assert.match(next.style.clipPath, /^polygon\(/, entry.slug);
+      assert.equal(full.find(entry.slug === 'geisha' ? '.art-boughs' : '.art-material-seam').style.visibility, 'visible', entry.slug);
     } else if ((entry.mode === 'H' || entry.mode === 'V') && entry.slug !== 'rockagipsy' && entry.slug !== 'ajenjo-cam' && entry.slug !== 'i-got-you-babe') {
       const translation = scene => /translate3d\(([-\d.]+)px,([-\d.]+)px,0\)/.exec(scene.style.transform).slice(1).map(Number);
       const outgoing = full.find(`[data-scene="${index}"]`), incomingScene = full.find(`[data-scene="${index + 1}"]`);

@@ -204,7 +204,7 @@
   const PIECES = [
     compose({
       // Enero: escarcha al sol. La bemol mayor, arpegio quieto y notas largas.
-      title: 'Urtarrila', level: 1.01, tonic: 32, sing: 68, scale: 'mayor', figure: 'quieta', swing: 0.03,
+      title: 'Urtarrila', level: 1.10, tonic: 32, sing: 68, scale: 'mayor', figure: 'quieta', swing: 0.03,
       accent: [1, 0, 0.7, 0, 0.8, 0, 0.66, 0.5], nature: { wind: 0.125, cold: true, whistle: 0.05 },
       A: [
         [0, '0 4 3, 4 2 2, 6 1 2'], [5, '0 0 4, 5 2 3'], [2, '0 2 2, 2 4 2, 4 6 4'], [4, '0 8 3, 3 6 1, 4 3 4'],
@@ -217,7 +217,7 @@
     }),
     compose({
       // Febrero: carnaval bajo la lluvia. Re dórico, bajo en tresillo (3+3+2).
-      title: 'Otsaila', level: 0.98, tonic: 38, sing: 62, scale: 'dorica', figure: 'tresillo', swing: 0.04,
+      title: 'Otsaila', level: 1.04, tonic: 38, sing: 62, scale: 'dorica', figure: 'tresillo', swing: 0.04,
       accent: [1, 0.5, 0.62, 0.95, 0.5, 0.62, 0.9, 0.55], nature: { rain: 0.135, wind: 0.05 },
       A: [
         [0, '0 7 3, 3 9 3, 6 11 2'], [3, '0 10 3, 3 8 1, 4 7 2, 6 5 2'], [0, '0 4 3, 3 7 3, 6 9 2'], [3, '0 10 2, 2 9 1, 3 7 3, 6 5 2'],
@@ -271,7 +271,7 @@
     }),
     compose({
       // Julio: siesta junto al mar. Mi mayor, barcarola perezosa que entra a contratiempo.
-      title: 'Uztaila', level: 0.97, tonic: 40, sing: 64, scale: 'mayor', figure: 'barca', swing: 0.15,
+      title: 'Uztaila', level: 1.05, tonic: 40, sing: 64, scale: 'mayor', figure: 'barca', swing: 0.15,
       nature: { sea: 0.063, crickets: 0.004 },
       A: [
         [0, '1 4 2, 3 7 3, 6 9 2'], [3, '1 7 2, 3 5 3, 6 7 2'], [0, '1 9 2, 3 11 3, 6 9 2'], [3, '0 7 4, 5 5 1, 6 7 2'],
@@ -934,9 +934,19 @@
   // El acorde del compás en posición cerrada, de Sol3 a Fa#4 (notas tal como suenan).
   const chordOf = bar => [...new Set(bar.lh.slice(0, 7).filter(note => note != null).map(note => ((note + piece.transpose) % 12 + 12) % 12))]
     .slice(0, 4).map(pc => 55 + ((pc - 55) % 12 + 12) % 12).sort((a, b) => a - b);
-  // Acordes a contratiempo: el teclado da el acorde en dos golpes cortos por compás, rasgueado de abajo arriba.
+  // El segundo golpe contesta de arriba abajo. Sin melodía, abre el acorde en compases alternos.
   function comp(bar, when, level) {
-    chordOf(bar).forEach((note, i) => strike(note - piece.transpose, when + i * rand(0.005, 0.011), level * rand(0.9, 1.06), 0.3, true));
+    const notes = chordOf(bar);
+    const answer = eighth === 6;
+    if (answer) {
+      if (!singing && !bar.breathe && bar.pos % 2 === 1 && notes.length >= 3) {
+        notes.push(notes.shift() + 12);
+      }
+      notes.reverse();
+      level *= bar.breathe ? 0.58 : 0.86;
+    }
+    const spread = answer ? 0.016 : 0.008;
+    notes.forEach((note, i) => strike(note - piece.transpose, when + i * spread / pace, level * rand(0.9, 1.06), answer ? 0.24 : 0.3, true));
   }
 
   // Un golpe de púa abre dos notas. Se prefiere una quinta que ya esté en la armonía del compás;
@@ -1288,7 +1298,10 @@
       // Cuando la melodía canta, el arpegio cede un poco para dejarla oír.
       // El arpegio salta de octava: las corcheas a contratiempo suenan una octava más arriba y algo más suaves.
       const high = eighth % 2 === 1;
-      const [at, vel] = human(when, (high ? 0.52 : 0.62) * (piece.accent || LH_ACCENT)[eighth] * hush * phrase * (singing ? 0.86 : 1) * (1 - 0.18 * drive) * rand(0.9, 1.08));
+      // Deja pasar el ataque del teclado. En los huecos de la melodía el arpegio recupera presencia.
+      const melodyHit = singing && bar.rh.some(([onset], i) => onset === eighth && !(bar.thin && thinMask.has(i)));
+      const space = melodyHit ? 0.65 : singing ? 0.94 : 1;
+      const [at, vel] = human(when, (high ? 0.52 : 0.62) * (piece.accent || LH_ACCENT)[eighth] * hush * phrase * space * (1 - 0.18 * drive) * rand(0.9, 1.08));
       pluck(left, at, vel, pedal, high ? 24 : 12);
     }
     if (singing) {

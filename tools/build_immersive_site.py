@@ -391,6 +391,14 @@ def build(output, minify=True):
     journey = read_data("journey")
     scene_index = {scene["slug"]: i for i, scene in enumerate(journey["scenes"])}
     projects.sort(key=lambda p: scene_index[p["slug"]])
+    # El soporte manda sobre los adornos. Se decide antes de traducir técnica y materiales.
+    for work in projects:
+        support = work.get("support") or ""
+        fabric = " ".join(work.get(k) or "" for k in ("technique", "support", "materials"))
+        if re.search(r"\b(madera|fresno|pino|bambú)\b", support, re.I):
+            work["edgeMaterial"] = "wood"
+        elif re.search(r"\b(textil|telas?|hilos?|cosid[oa]s?|bordad[oa]s?)\b", fabric, re.I):
+            work["edgeMaterial"] = "thread"
     assert len(projects) == len(known)
     # Mirada y rostro de cada obra para el índice (AGENTS.md §15): se miden sobre la foto de portada y viven en
     # classic/data/miradas.json. Una medida hecha sobre otra foto no vale: la obra sale con una banda centrada.
@@ -792,6 +800,9 @@ def build(output, minify=True):
     catalog_path = f"/immersive/catalog-{digest}.js"
     write(output / catalog_path.lstrip("/"), encoded)
 
+    (output / "assets").mkdir(parents=True, exist_ok=True)
+    for texture in ("rama-kintsugi-v1.webp", "puntada-v1.webp", "veta-v1.webp", "anillos-v1.webp", "fibra-papel-v1.webp"):
+        shutil.copy2(SOURCE / "assets" / texture, output / "assets")
     for icon_name in ("naroa-icon-180-v1.png", "naroa-icon-64-v1.png", "naroa-icon-32-v1.png"):
         icon_src = SOURCE / "assets" / icon_name
         if icon_src.exists():

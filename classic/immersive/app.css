@@ -220,6 +220,24 @@ dialog{color:#fffdf4;background:#11120f;border:0;padding:0;max-width:none;max-he
 @media(max-width:760px){.gallery-page [data-journey-cue]{max-width:230px;vertical-align:top}}
 @media(prefers-reduced-motion:reduce){html:not(.motion-opt-in) .gallery-page .art-scene{transform:none!important}}
 .art-tear{position:absolute;inset:0;z-index:2;visibility:hidden;pointer-events:none}
+.art-tear-strands{filter:drop-shadow(.7px 1.15px .65px rgb(52 30 16 / .76))}
+/* La sombra sigue el contorno transparente de cada material, incluidos los huecos del hilo. */
+.art-material-seam[data-relief="wood"]{
+  filter:drop-shadow(1px 1px 1.6px #211308cc)
+         drop-shadow(clamp(4px,1vmin,10px) clamp(5px,1.3vmin,13px) clamp(4px,1vmin,10px) #2915088c);
+}
+.art-material-seam[data-relief="rings"]{
+  filter:drop-shadow(.6px 1px 1px #2b160bb8) drop-shadow(2px 3px 3px #371d0f85);
+}
+.art-material-seam[data-relief="thread"]{
+  filter:drop-shadow(.4px .9px .55px #260913e0) drop-shadow(1.1px 2.8px 1.55px #320e19a6);
+}
+/* El alfa conserva los huecos entre ramillas. Luz de arriba a la izquierda. */
+.art-boughs{
+  filter:drop-shadow(0 1px 2px rgb(23 12 6 / .78))
+         drop-shadow(clamp(2px,.55vmin,6px) clamp(6px,1.55vmin,17px) clamp(5px,1.25vmin,14px) rgb(35 17 7 / .54));
+}
+@media(prefers-reduced-motion:reduce){html:not(.motion-explicit) :is(.art-material-seam,.art-boughs,.art-tear){display:none}}
 .art-tear i{position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22%3E%3Cfilter id=%22f%22 x=%220%22 y=%220%22 width=%22100%25%22 height=%22100%25%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%22.9 .35%22 numOctaves=%222%22 seed=%223%22 stitchTiles=%22stitch%22/%3E%3CfeColorMatrix values=%220 0 0 0 .42 0 0 0 0 .36 0 0 0 0 .26 0 0 0 .45 -.12%22/%3E%3C/filter%3E%3Crect width=%22160%22 height=%22160%22 filter=%22url(%23f)%22/%3E%3C/svg%3E"),#f2e9d5}
 
 /* A visitor can choose motion for this gallery independently of the system. */

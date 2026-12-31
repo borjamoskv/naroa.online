@@ -134,6 +134,7 @@
   function paintEffects() {
     const active = !reduced.matches;
     document.documentElement.classList.toggle('motion-opt-in', effectsPage && active);
+    document.documentElement.classList.toggle('motion-explicit', galleryPage && effectsPreference === 'on');
     document.documentElement.classList.toggle('motion-off', galleryPage && !active);
     // El ojo solo se necesita si hay guiño, también al reactivar los efectos.
     const eye = active && $('[data-threshold-wink] img[data-src]');
@@ -4000,6 +4001,232 @@
       if (/mica|brillantina|dorad|kintsugi/.test(text)) return 'mica';
       return ({ pizarra: 'chalk', caracterizacion: 'smear', objetos: 'object', collage: 'paper' })[work?.category] || '';
     }
+    // Una sola capa para los trazos del corte. El scroll gobierna también la vuelta atrás.
+    const seam = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    seam.setAttribute('class', 'art-material-seam');
+    seam.setAttribute('aria-hidden', 'true');
+    seam.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;visibility:hidden';
+    $('.art-layers', stage)?.prepend(seam);
+    // Reutilizar la textura y los nodos de cada puntada durante el gesto.
+    function texture(src) {
+      const node = document.createElementNS(seam.namespaceURI, 'image');
+      node.setAttribute('preserveAspectRatio', 'none');
+      node.setAttribute('href', src);
+      return node;
+    }
+    const sewing = document.createElementNS(seam.namespaceURI, 'g');
+    const ringLayer = document.createElementNS(seam.namespaceURI, 'g');
+    let plank, rings;
+    const cutPolygon = pts => 'polygon(' + pts.map(([x, y]) => x.toFixed(2) + 'px ' + y.toFixed(2) + 'px').join(',') + ')';
+    function drawSeam(alpha, layer, image = null) {
+      if (alpha < .001) return;
+      // En el zoom el trazo comparte el paneo, la perspectiva y el origen de la foto.
+      const parent = image ? image.parentElement : tearFiber.parentElement;
+      if (parent && seam.parentElement !== parent) {
+        if (image) parent.append(seam);
+        else parent.prepend(seam);
+      }
+      seam.style.transform = image ? image.style.transform : '';
+      seam.style.transformOrigin = image ? image.style.transformOrigin : '';
+      seam.style.visibility = 'visible';
+      seam.style.opacity = alpha.toFixed(3);
+      if (seam.firstChild !== layer) {
+        seam.replaceChildren(layer);
+        seam.dataset.relief = layer === sewing ? 'thread' : layer === ringLayer ? 'rings' : 'wood';
+      }
+    }
+    // El paso se mide a lo largo del borde. Las dos puntas de la hebra están al
+    // 6 y al 94 % del ancho de la foto, y al 70 % de su altura.
+    function stitches(pts, progress, image = null, closed = true) {
+      const pitch = image ? 32 : geometry.width < 600 ? 35 : 43;
+      // Apoyar las dos puntas en el contorno incluso cuando atraviesan un pico.
+      let remaining = pitch*.10, step = 0, start = null;
+      for (let i = 1; i < pts.length + Number(closed); i++) {
+        const [x,y] = pts[i-1], [u,v] = pts[i % pts.length];
+        const len = Math.hypot(u-x, v-y);
+        if (!len) continue;
+        while (remaining <= len) {
+          const px = x + remaining*(u-x)/len, py = y + remaining*(v-y)/len;
+          if (!start) {
+            start = [px,py];
+            remaining += pitch*.8;
+            continue;
+          }
+          const [sx,sy] = start;
+          start = null;
+          remaining += pitch*.2;
+          const size = Math.hypot(px-sx,py-sy)/.88;
+          if (size < 4) continue;
+          let node = sewing.children[step];
+          if (!node) {
+            node = texture('/assets/puntada-v1.webp');
+            node.setAttribute('x', '-.5');
+            node.setAttribute('y', '-.7');
+            node.setAttribute('width', '1');
+            node.setAttribute('height', '1');
+            sewing.append(node);
+          }
+          const angle = Math.atan2(py-sy,px-sx)*180/Math.PI + 10 + Math.sin(step*1.7)*4;
+          const height = pitch*(.82+.045*Math.cos(step*2.7));
+          node.style.display = '';
+          node.setAttribute('transform', 'translate('+(sx+px)/2+' '+(sy+py)/2+') rotate('+angle+') scale('+size+' '+height+')');
+          step++;
+        }
+        remaining -= len;
+      }
+      for (let i=step; i<sewing.children.length; i++) sewing.children[i].style.display = 'none';
+      if (step) drawSeam(Math.sin(Math.PI*progress), sewing, image);
+    }
+    function growthRings(x, y, r, progress) {
+      const band = Math.min(r*.32, 38);
+      // Enmascarar solo la madera. El SVG exterior proyecta también el borde interior.
+      if (!rings) {
+        rings = texture('/assets/anillos-v1.webp');
+        ringLayer.append(rings);
+      }
+      rings.setAttribute('width', r*2);
+      rings.setAttribute('height', r*2);
+      rings.setAttribute('x', x-r);
+      rings.setAttribute('y', y-r);
+      ringLayer.style.maskImage = `radial-gradient(circle at center, transparent ${r-band}px, black ${r-band*.86}px ${r-2}px, transparent ${r}px)`;
+      drawSeam(Math.sin(progress*Math.PI), ringLayer);
+    }
+    function woodEdge(scene, mode, direction, fraction, slug) {
+      const vertical = mode === 'V', w = geometry.width, h = geometry.height;
+      const size = vertical ? h : w, span = vertical ? w : h, sign = vertical ? 1 : direction;
+      const p = smooth(fraction), edge = size*(sign > 0 ? 1-p : p);
+      const point = (t,d) => vertical ? [t*span,d] : [d,t*span];
+      const end = sign > 0 ? size : 0;
+      scene.style.clipPath = cutPolygon([point(0,edge),point(1,edge),point(1,end),point(0,end)]);
+      // El tercio central contiene el canto de pino con sus dos bordes astillados.
+      const breadth = Math.min(94,Math.max(58,span*.115));
+      const len = span*1.06, offset = (span-len)/2;
+      const flip = jaggedEdge(slug)[2] > .5;
+      plank ??= texture('/assets/veta-v1.webp');
+      plank.setAttribute('width', len);
+      plank.setAttribute('height', breadth*4);
+      plank.setAttribute('transform', (vertical ? '' : 'matrix(0 1 1 0 0 0) ')+
+        'translate('+(offset+(flip ? len : 0))+' '+(edge-breadth*2)+') scale('+(flip ? -1 : 1)+' 1)');
+      drawSeam(Math.sin(Math.PI*p), plank);
+    }
+    // Centro del tronco cada 48 px en rama-kintsugi-v1.webp (1536 × 1024).
+    // El corte queda dentro de la corteza incluso en las horquillas.
+    const spine = [805,801,798,804,810,814,804,787,770,759,742,731,725,729,738,726,708,
+      695,697,709,727,740,752,768,777,776,780,801,805,782,752,742,750];
+    const boughs = seam.cloneNode(false);
+    boughs.setAttribute('class', 'art-boughs');
+    const limbs = [-1,1].map(() => {
+      const limb = document.createElementNS(seam.namespaceURI, 'image');
+      limb.setAttribute('width', '1536');
+      limb.setAttribute('height', '1024');
+      boughs.append(limb);
+      return limb;
+    });
+    seam.before(boughs);
+    function prepareBoughs() {
+      if (limbs[0].hasAttribute('href')) return;
+      limbs.forEach(limb => limb.setAttribute('href', '/assets/rama-kintsugi-v1.webp'));
+    }
+    function goldSplit(scene, fraction) {
+      prepareBoughs();
+      const w = geometry.width, h = geometry.height;
+      const p = smooth((fraction - .10) / .86);
+      const tilt = Math.min(h*.14,w*.18);
+      const open = smooth(p/.10);
+      const edges = limbs.map((limb, i) => {
+        const sign = i ? 1 : -1;
+        const span = Math.max(w,Math.min(h*.84,w*1.78)) * (i ? 1.18 : 1.04);
+        const sx = -sign*span/1536, sy = -sign*Math.min(span/1536,h/1470);
+        const left = (w-span)*(i ? .68 : .34), x = i ? left+span : left;
+        const y = h*(.5+sign*p*(i ? .78 : .84)) + tilt*(.5-x/w) - sy*755;
+        const skew = -tilt*sx/w;
+        limb.setAttribute('transform', 'matrix('+[sx,skew,0,sy,x,y].join(' ')+')');
+        return spine.map((v,k) => {
+          const X = x+sx*k*48, center = h*.5 + tilt*(.5-X/w);
+          return [X, center+open*(y+skew*k*48+sy*v-center)];
+        });
+      });
+      // Los dos troncos se solapan al principio. Abrir la foto solo al separarse.
+      scene.style.clipPath = !p ? 'inset(50%)' : cutPolygon(edges[0].concat(edges[1]));
+      boughs.style.visibility = 'visible';
+      boughs.style.opacity = (smooth(fraction/.13)*(1-smooth((fraction-.64)/.30))).toFixed(3);
+    }
+    // La foto de pulpa cruza el pliegue sin reiniciar su textura en cada vértice.
+    // Una sola orientación local: x recorre el canto, y apunta al interior del papel.
+    let pulp;
+    function paperEdge(side, jag, amp, fiber, thin, fraction) {
+      const w = geometry.width, h = geometry.height, top = side === 'top';
+      const span = top ? w : h, depth = top ? h : w, n = jag.length-1;
+      const svg = name => document.createElementNS(seam.namespaceURI, name);
+      if (!pulp) {
+        const root = svg('svg'), layer = svg('g');
+        root.setAttribute('width','100%');
+        root.setAttribute('height','100%');
+        root.style.cssText = 'position:absolute;inset:0;overflow:visible';
+        root.append(layer);
+        // Ocho tramos consecutivos recorren el ancho de la fotografía de 2172 px.
+        const pieces = Array.from({length:n}, (_,i) => {
+          const slice = svg('svg'), photo = texture('/assets/fibra-papel-v1.webp');
+          photo.setAttribute('width',2172);
+          photo.setAttribute('height',724);
+          slice.setAttribute('viewBox', (i%8)*271.5+' 0 271.5 724');
+          slice.setAttribute('preserveAspectRatio','none');
+          slice.setAttribute('width',1);
+          slice.setAttribute('height',1);
+          slice.append(photo);
+          layer.append(slice);
+          return slice;
+        });
+        // Las hebras también proyectan sombra sobre la propia pulpa blanca.
+        const loose = svg('g');
+        loose.setAttribute('class', 'art-tear-strands');
+        layer.append(loose);
+        const strands = ['#fffcf4','#fff6e3','#eee3d7'].map((color,i) => {
+          const path = svg('path');
+          path.setAttribute('fill',color);
+          path.setAttribute('opacity',[.87,.70,.58][i]);
+          loose.append(path);
+          return path;
+        });
+        tearFiber.append(root);
+        pulp = {layer,pieces,strands};
+      }
+      pulp.layer.setAttribute('transform',top ? 'translate(0 0)' :
+        side === 'left' ? 'matrix(0 1 1 0 0 0)' : 'matrix(0 1 -1 0 '+w+' 0)');
+      const step = span/n, paths = ['','',''];
+      const rim = jag.map((v,i) => v*amp*depth/100+fiber[i]);
+      const pt = (x,y) => x.toFixed(2)+' '+y.toFixed(2);
+      for (let i=0; i<n; i++) {
+        const delta = rim[i+1]-rim[i], x = step*i;
+        const height = Math.min(98,Math.max(66,step*2.35))*thin;
+        // La escena tapa la parte recta de la tira, dejando solo el borde de algodón.
+        pulp.pieces[i].setAttribute('transform','matrix('+[step+.45,delta,0,height,x,rim[i]-height*.675].join(' ')+')');
+        // Al ceder el haz, las puntas se abren y se retraen a ritmos distintos.
+        // Siempre nacen en la pulpa, incluso al invertir el desplazamiento.
+        for (let j=0; j<2; j++) {
+          const seed = jag[(i*7+j*11)%jag.length], u = (j+.1+seed*.8)/2;
+          const phase = (fraction*3.4 + seed + i*.027)%1;
+          const tension = smooth(phase/.63), split = smooth((phase-.5)/.18);
+          const anchor = x+step*u, y = rim[i]+delta*u-8*thin;
+          const lean = (jag[(i+9*j+2)%jag.length]-.5)*36;
+          for (let strand=0; strand<3; strand++) {
+            const variation = jag[(i+strand*5+j*3)%jag.length];
+            const recoil = smooth((phase-.63-variation*.10)/.24);
+            const pull = tension*(1-recoil)*thin;
+            if (pull < .03) continue;
+            const length = (20+seed*21+variation*8)*pull;
+            const dx = (lean+(strand-1)*(1+split*10))*pull;
+            const bow = (variation-.5)*(10+recoil*22)*pull;
+            const r = (.64-.12*strand)*pull;
+            const at = (t,d=0) => pt(anchor+dx*t+d,y-length*t);
+            // Dos curvas que comparten la punta forman un filamento ahusado.
+            paths[strand] += 'M'+at(0,-r)+'C'+at(.32,bow-r)+' '+at(.85,-bow*.7)+' '+at(1)+
+              'C'+at(.85,-bow*.7+.25*r)+' '+at(.32,bow+r)+' '+at(0,r)+'Z';
+          }
+        }
+      }
+      pulp.strands.forEach((path,i) => path.setAttribute('d',paths[i]));
+    }
     function materialEdge(scene, image, work, mode, direction, fraction, outgoingScene) {
       const kind = materialOf(work); if (!kind) return;
       const k = 1 - smooth(fraction), pulse = Math.sin(fraction * Math.PI);
@@ -4007,7 +4234,7 @@
       const side = mode === 'V' ? 'top' : direction > 0 ? 'left' : 'right';
       if (kind === 'paper') {
         const jag = jaggedEdge(work.slug), amp = 7 * k, n = jag.length - 1;
-        // La fibra blanca del papel roto: 1,5–6 px según el punto (otro tramo del mismo hash), y se estrecha al llegar.
+        // La película de papel bajo la textura también se estrecha al llegar.
         const thin = Math.min(1, k / .18), fiber = jag.map((_, i) => (1.5 + 4.5 * jag[(i * 7 + 11) % jag.length]) * thin);
         if (outgoingScene) {
           // `.art-scene` corta en 0%: la obra saliente aguanta detrás al menos la amplitud del rasgado para no abrir hueco.
@@ -4027,10 +4254,25 @@
         // queda 2 px bajo la obra, para que no quede rendija entre papel y fibra.
         const fray = Array.from({ length: n * 3 + 1 }, (_, s) => at(s / 3, -2 * thin * jag[(s * 5 + 3) % jag.length]));
         tearFiber.firstChild.style.clipPath = `polygon(${[...fray, ...jag.map((_, i) => at(n - i, fiber[n - i] + 2))].join(',')})`;
-        const o = (3 * thin).toFixed(2), shadow = side === 'top' ? `0 -${o}px` : side === 'left' ? `-${o}px 0` : `${o}px 0`;
-        tearFiber.style.filter = `blur(.5px) drop-shadow(${shadow} ${(5 * thin).toFixed(2)}px rgba(0,0,0,.5))`;
+        paperEdge(side, jag, amp, fiber, thin, fraction);
+        // La sombra se recoge hacia el canto antes de retirar la fibra.
+        const dx = side === 'top' ? 1.5 : side === 'left' ? -1 : 1;
+        const dy = side === 'top' ? -1 : 1.5;
+        const cast = distance => {
+          const d = distance*thin;
+          return side === 'top' ? `${dx*thin}px ${dy*d}px` : `${dx*d}px ${dy*thin}px`;
+        };
+        tearFiber.style.opacity = String(thin);
+        tearFiber.style.filter = `drop-shadow(${cast(1.3)} ${.85*thin}px #24170db8) drop-shadow(${cast(4.5)} ${3.5*thin}px #341c0f80)`;
         tearFiber.style.transform = scene.style.transform;
         tearFiber.style.visibility = 'visible';
+        if (work.edgeMaterial === 'thread') {
+          const w = geometry.width, h = geometry.height;
+          stitches(jag.map((v, i) => {
+            const d = v * amp / 100 + k, inset = fiber[i] + 12;
+            return side === 'top' ? [w*i/n, h*d + inset] : [side === 'left' ? w*d + inset : w*(1-d) - inset, h*i/n];
+          }), fraction, null, false);
+        }
       } else if (kind === 'chalk') {
         const dir = side === 'top' ? 'to bottom' : side === 'left' ? 'to right' : 'to left';
         scene.style.maskImage = scene.style.webkitMaskImage = `linear-gradient(${dir},transparent 0,#000 ${(26 * k).toFixed(2)}%)`;
@@ -4104,16 +4346,24 @@
         scene.style.maskImage = scene.style.webkitMaskImage = `radial-gradient(circle at ${cx.toFixed(1)}px ${cy.toFixed(1)}px,#000 ${(reach * .8).toFixed(1)}px,transparent ${(reach * 1.12).toFixed(1)}px)`;
         return;
       }
+      if (!at && work.edgeMaterial === 'wood') {
+        scene.style.clipPath = `circle(${reach}px at ${cx}px ${cy}px)`;
+        growthRings(cx, cy, reach, open);
+        return;
+      }
       const jag = jaggedEdge(work.slug), turn = jag[32] * Math.PI * 2;
       const pts = Array.from({ length: 32 }, (_, i) => {
         const a = turn + i / 32 * Math.PI * 2, r = reach * (.8 + .2 * jag[i]);
-        return `${(cx + Math.cos(a) * r).toFixed(1)}px ${(cy + Math.sin(a) * r).toFixed(1)}px`;
+        return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
       });
-      scene.style.clipPath = `polygon(${pts.join(',')})`;
+      scene.style.clipPath = cutPolygon(pts);
+      if (!at && work.edgeMaterial === 'thread') stitches(pts, open);
     }
     function render() {
       // La fibra del rasgado solo existe mientras dura su paso: cada fotograma empieza sin ella.
       if (tearFiber.style.visibility !== 'hidden') tearFiber.style.visibility = 'hidden';
+      if (seam.style.visibility !== 'hidden') seam.style.visibility = 'hidden';
+      if (boughs.style.visibility !== 'hidden') boughs.style.visibility = 'hidden';
       const munsterSlugs = ['lily-munster', 'herman-munster', 'eddie-munster', 'abuelo-munster'];
       const pose = motion.pose, { entry, phase, progress: fraction } = pose;
       const base = entry.index, incoming = Math.min(base + 1, works.length - 1);
@@ -4121,6 +4371,7 @@
       const travelling = !still && phase === 'transition' && fraction > 0;
       const lateral = travelling && motion.lateral === base;
       const transition = travelling && !lateral;
+      if (!still && works[base]?.slug === 'geisha') prepareBoughs();
       // Sin las dos pupilas a la vista no hay corte de ojos: ese paso se hace con el zoom genérico.
       const mode = lateral ? 'H' : entry.mode === 'E' && !(eyeInFrame(base) && eyeInFrame(incoming)) ? 'Z' : entry.mode;
       const progress = smooth(fraction), eyeMatch = transition && mode === 'E';
@@ -4394,7 +4645,13 @@
             }
           } else {
             image.style.transform = `translate3d(${mode === 'H' ? parallax.toFixed(3) : '0'}%,${mode === 'V' ? parallax.toFixed(3) : '0'}%,0) scale(${lens.toFixed(5)})`;
-            if (!outgoing) materialEdge(scene, image, works[index], mode, entry.direction, fraction, scenes[base]);
+            if (works[base].slug === 'geisha' && works[incoming].slug === 'lagrimas-de-oro') {
+              scene.style.transform = 'none';
+              if (!outgoing) goldSplit(scene, fraction);
+            } else if (works[incoming].edgeMaterial === 'wood') {
+              scene.style.transform = 'none';
+              if (!outgoing) woodEdge(scene, mode, entry.direction, fraction, works[index].slug);
+            } else if (!outgoing) materialEdge(scene, image, works[index], mode, entry.direction, fraction, scenes[base]);
           }
         } else if (mode === 'Z') {
           const close = outgoing ? smooth(fraction / .65) : 1 - smooth((fraction - .35) / .65);
